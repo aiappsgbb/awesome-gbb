@@ -6,9 +6,9 @@ upstream:
   type: github_repo
   repo: blader/humanizer
   ref: main
-  pinned_sha: 225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8
+  pinned_sha: a32f24407364c74c812b43c15926d638bee1e072
   pinned_commit_message: |
-    Merge pull request #300 from blader/changelog-readme (tag v3.1.0)
+    Merge pull request #344 from kelsey-fecho/patch-1
   license: MIT
   notes: |
     The skill body vendors the upstream v2.5.1 prompt and 29-pattern catalog
@@ -31,7 +31,7 @@ validation:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    PINNED_SHA="${PINNED_SHA:-225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8}"
+    PINNED_SHA="${PINNED_SHA:-a32f24407364c74c812b43c15926d638bee1e072}"
     REPO_URL="https://github.com/blader/humanizer"
     WORK=".upstream-pin-smoke/gbb-humanizer"
 
@@ -62,8 +62,8 @@ validation:
     - "humanizer pattern catalog ok"
     - "reference URL check ok"
   failure_signatures: []
-last_validated: 2026-10-05
-validated_by: ricchi
+last_validated: 2026-11-29
+validated_by: copilot-bot
 known_issues_count: 0
 ---
 
@@ -82,7 +82,7 @@ Keep them in sync.
 |-------|-------|
 | **Upstream** | `blader/humanizer` |
 | **Branch / tag** | `main` (tag `v3.1.0`) |
-| **Pinned SHA** | `225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8` |
+| **Pinned SHA** | `a32f24407364c74c812b43c15926d638bee1e072` |
 | **Pinned commit subject** | `Merge pull request #300 from blader/changelog-readme` |
 | **License** | `MIT` |
 | **First authored against** | `2026-05-15` |
@@ -116,7 +116,7 @@ GitHub source, `curl`, and shell checks.
 #!/usr/bin/env bash
 set -euo pipefail
 
-PINNED_SHA="${PINNED_SHA:-225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8}"
+PINNED_SHA="${PINNED_SHA:-a32f24407364c74c812b43c15926d638bee1e072}"
 REPO_URL="https://github.com/blader/humanizer"
 WORK=".upstream-pin-smoke/gbb-humanizer"
 

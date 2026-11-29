@@ -18,7 +18,7 @@ description: >
   SKILL.md frontmatter, table data / KPI values / code blocks, SME verbatim
   quotes, structured data.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # GBB Humanizer — remove AI tells from prose
