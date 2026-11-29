@@ -1,17 +1,12 @@
 ---
 schema_version: 2
-freshness_tier: A
+freshness_tier: B
 automation_tier: auto
 upstream:
-  type: github_repo
-  repo: microsoft/agent-framework
-  ref: main
-  pinned_sha: b3f2e5392350d32835a40455d5069c18cac47a97
-  pinned_commit_message: |
-    .NET: [BREAKING] Graduate ToolApprovalAgent and add ToolAutoApprovalRuleContext (#7107)
-  license: MIT
+  type: pypi
   notes: |
-    foundry-iq-agent-integration primarily wraps Azure AI Search Knowledge Base / agentic retrieval docs. The only GitHub upstream referenced by SKILL.md is microsoft/agent-framework for hosted-MCP behavior; validation also pins the Azure AI Search Python SDK.
+    foundry-iq-agent-integration primarily wraps Azure AI Search Knowledge Base / agentic retrieval docs. Freshness is tracked through the Azure AI Search Python SDK below.
+    Former Tier-A source pin, kept as audit evidence only: microsoft/agent-framework@main, SHA b3f2e5392350d32835a40455d5069c18cac47a97 (".NET: [BREAKING] Graduate ToolApprovalAgent and add ToolAutoApprovalRuleContext (#7107)", MIT). The repository returned 404 to git ls-remote, the GitHub REST API and HTTPS on 2026-11-20 and 2026-11-29, so SHA polling could not complete (#576). SKILL.md still cites that repository only for hosted-MCP behavior notes.
 packages:
   - name: azure-search-documents
     source: pypi
@@ -32,35 +27,17 @@ docs_to_revalidate:
 known_issues: []
 validation:
   requires:
-    - github_only
     - pypi
   runnable: true
   script: |
     #!/usr/bin/env bash
     set -euo pipefail
 
-    PINNED_SHA="${PINNED_SHA:-b3f2e5392350d32835a40455d5069c18cac47a97}"
     PINNED_VERSION="${PINNED_VERSION:-12.1.0}"
     WORK=".upstream-pin-smoke/foundry-iq-agent-integration"
 
     rm -rf "$WORK"
     mkdir -p "$WORK"
-    # Tolerate an unreachable upstream (the repo returned 404 on 2026-11-20);
-    # drift stays informational and the hard gate remains the import + docs smoke.
-    remote="$(git ls-remote https://github.com/microsoft/agent-framework main 2>/dev/null | awk '{print $1}' || true)"
-    [ -n "$remote" ] || remote="unreachable"
-    # #302: informational drift check only — do NOT hard-fail on SHA drift.
-    # Upstream `main` moves continuously; a hard `test` flapped the
-    # validate-pins gate on unrelated/docs-only PRs and drove perpetual
-    # refresh-PR churn. SHA drift is detected + issue-filed by
-    # skill-freshness.yml, which is the correct mechanism. The hard gate
-    # for this pin is the import smoke + docs-link checks below.
-    if [ "$remote" = "$PINNED_SHA" ]; then
-      echo "upstream SHA in sync: ${PINNED_SHA}"
-    else
-      echo "upstream SHA drift (informational, non-fatal): pinned=${PINNED_SHA} remote=${remote}"
-    fi
-    echo "upstream SHA drift check ok"
 
     python3 -m venv "$WORK/.venv"
     . "$WORK/.venv/bin/activate"
@@ -112,12 +89,11 @@ validation:
     curl -fsSI -L "https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-enable-disable" >/dev/null
     echo "Foundry IQ docs link check ok"
   expected_output:
-    - "upstream SHA drift check ok"
     - "azure-search-documents import smoke ok"
     - "knowledgebases import smoke ok"
     - "Foundry IQ docs link check ok"
   failure_signatures: []
-last_validated: 2026-11-20
+last_validated: 2026-11-29
 validated_by: copilot-bot
 field_test_scope: github_pypi_docs_live_search_rest
 known_issues_count: 0
@@ -135,18 +111,25 @@ weekly; the prose below is the human audit trail. Keep them in sync.
 
 | Field | Value |
 |-------|-------|
-| **Upstream** | `microsoft/agent-framework` |
-| **Branch / tag** | `main` |
-| **Pinned SHA** | `b3f2e5392350d32835a40455d5069c18cac47a97` |
-| **Pinned commit subject** | `.NET: [BREAKING] Graduate ToolApprovalAgent and add ToolAutoApprovalRuleContext (#7107)` |
+| **Tier** | B — PyPI package pin (`upstream.type: pypi`) |
+| **Tracked package** | `azure-search-documents` **12.1.0** |
+| **Former upstream (audit only)** | `microsoft/agent-framework@main` |
+| **Former pinned SHA (audit only)** | `b3f2e5392350d32835a40455d5069c18cac47a97` |
+| **Former commit subject (audit only)** | `.NET: [BREAKING] Graduate ToolApprovalAgent and add ToolAutoApprovalRuleContext (#7107)` |
 | **License** | `MIT` |
 | **First authored against** | `2026-05-15` |
-| **Last re-validated** | `2026-11-20` |
+| **Last re-validated** | `2026-11-29` |
+
+The former Tier-A SHA pin was retired on 2026-11-29 because
+`https://github.com/microsoft/agent-framework` returns 404 (git ls-remote,
+GitHub REST API and HTTPS), so the weekly SHA check could not complete (#576).
+Detection now uses the PyPI drift check on the package below, like the sibling
+`foundry-toolbox` and `agent-framework-harness` pins.
 
 Refresh procedure:
 ```bash
-git ls-remote https://github.com/microsoft/agent-framework main
-# Compare first column to pinned_sha in front-matter
+curl -s https://pypi.org/pypi/azure-search-documents/json | python3 -c "import json,sys; print(json.load(sys.stdin)['info']['version'])"
+# Compare to packages[0].version in front-matter
 ```
 
 ---
@@ -169,28 +152,11 @@ git ls-remote https://github.com/microsoft/agent-framework main
 #!/usr/bin/env bash
 set -euo pipefail
 
-PINNED_SHA="${PINNED_SHA:-b3f2e5392350d32835a40455d5069c18cac47a97}"
 PINNED_VERSION="${PINNED_VERSION:-12.1.0}"
 WORK=".upstream-pin-smoke/foundry-iq-agent-integration"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
-# Tolerate an unreachable upstream (the repo returned 404 on 2026-11-20);
-# drift stays informational and the hard gate remains the import + docs smoke.
-remote="$(git ls-remote https://github.com/microsoft/agent-framework main 2>/dev/null | awk '{print $1}' || true)"
-[ -n "$remote" ] || remote="unreachable"
-# #302: informational drift check only — do NOT hard-fail on SHA drift.
-# Upstream `main` moves continuously; a hard `test` flapped the
-# validate-pins gate on unrelated/docs-only PRs and drove perpetual
-# refresh-PR churn. SHA drift is detected + issue-filed by
-# skill-freshness.yml, which is the correct mechanism. The hard gate
-# for this pin is the import smoke + docs-link checks below.
-if [ "$remote" = "$PINNED_SHA" ]; then
-  echo "upstream SHA in sync: ${PINNED_SHA}"
-else
-  echo "upstream SHA drift (informational, non-fatal): pinned=${PINNED_SHA} remote=${remote}"
-fi
-echo "upstream SHA drift check ok"
 
 python3 -m venv "$WORK/.venv"
 . "$WORK/.venv/bin/activate"
@@ -245,7 +211,6 @@ echo "Foundry IQ docs link check ok"
 
 **Expected output** must contain (substring match):
 
-- `upstream SHA drift check ok`
 - `azure-search-documents import smoke ok`
 - `knowledgebases import smoke ok`
 - `Foundry IQ docs link check ok`
@@ -260,7 +225,7 @@ echo "Foundry IQ docs link check ok"
 
 | Check | Result | Evidence |
 |-------|--------|----------|
-| GitHub reference | ✅ | `upstream SHA drift check ok` |
+| GitHub reference | Retired 2026-11-29 | `microsoft/agent-framework` returns 404; the SHA step was removed from the contract (#576) |
 | SDK import smoke | ✅ | `azure-search-documents import smoke ok` |
 | Learn docs | ✅ | Foundry IQ overview, availability matrix, migration guide, `2026-10-01` knowledge base how-to, Agent Service connect page and billing page returned success |
 | Live Azure AI Search + Agent Service | ✅ | On `2026-10-01`: index, `searchIndex` KS and `low` KB PUT returned `201`; `low` retrieve returned `200` with `modelQueryPlanning`; a prompt agent with a `RemoteTool` connection answered through `knowledge_base_retrieve` (`2026-11-01-preview`); every UUID-scoped object deleted (`204`/`200`) |
@@ -281,16 +246,12 @@ No known issues are tracked for this pin.
 
 When upstream advances:
 
-1. **Capture new SHA**:
-   ```bash
-   git ls-remote https://github.com/microsoft/agent-framework main
-   ```
-2. **Update front-matter** with the new SHA and commit subject. If the SDK
-   validation should move too, update `packages[0].version` and use
+1. **Check the latest package version** with the PyPI command in § 1.
+2. **Update front-matter**: `packages[0].version`; the script reads
    `PINNED_VERSION=<new-version>` for the smoke.
 3. **Run the validation script**:
    ```bash
-   PINNED_SHA=<new-sha> PINNED_VERSION=<version> bash -c "$(yq '.validation.script' upstream-pin.md)"
+   PINNED_VERSION=<version> bash -c "$(yq '.validation.script' upstream-pin.md)"
    ```
 4. **Verify expected output** from § 3.
 5. **Update audit trail**.
@@ -316,7 +277,7 @@ When upstream advances:
 ## 8. Cross-references worth bookmarking
 
 - `azure-search-documents` — Azure AI Search Python SDK imported by the smoke.
-- `microsoft/agent-framework` PR references — source of hosted-MCP behavior called out in the troubleshooting table.
+- `microsoft/agent-framework` PR references — source of hosted-MCP behavior called out in the troubleshooting table (repository returned 404 on 2026-11-29; no longer polled).
 - Learn Foundry IQ, availability, and migration pages — canonical GA-versus-preview boundary.
 - Search Service `2026-10-01` knowledge base how-to — canonical GA wire contract; Agent Service connect page — KB MCP wiring.
 
@@ -326,7 +287,7 @@ When upstream advances:
 
 > **If you're GHCP picking up a refresh issue for this skill:**
 >
-> 1. Run `validation.script`; it uses public GitHub and PyPI only.
+> 1. Run `validation.script`; it uses public PyPI and Learn docs only.
 > 2. Do not add `az`, Foundry SDK live calls, or an Azure subscription requirement
 >    unless you also change `automation_tier` to `issue_only`.
 > 3. If the smoke passes, update the pin and PATCH-bump `SKILL.md` only.

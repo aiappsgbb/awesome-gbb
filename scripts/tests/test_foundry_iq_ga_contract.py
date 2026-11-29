@@ -230,13 +230,25 @@ class FoundryIqGaContractTests(unittest.TestCase):
             KNOWLEDGE_AGENT_MANAGER.read_text(encoding="utf-8"),
         )
 
+        # The former microsoft/agent-framework SHA pin returns 404, so
+        # freshness is tracked as a Tier-B PyPI pin; the SHA is audit only.
         pin_frontmatter = _frontmatter(self.pin)
-        pinned_sha = pin_frontmatter["upstream"]["pinned_sha"]
+        self.assertEqual(pin_frontmatter["freshness_tier"], "B")
+        self.assertEqual(pin_frontmatter["upstream"]["type"], "pypi")
+        self.assertNotIn("pinned_sha", pin_frontmatter["upstream"])
+        script = pin_frontmatter["validation"]["script"]
+        self.assertNotIn("git ls-remote", script)
+        self.assertNotIn("PINNED_SHA", script)
+        package_version = pin_frontmatter["packages"][0]["version"]
         self.assertIn(
-            f'PINNED_SHA="${{PINNED_SHA:-{pinned_sha}}}"',
-            self.pin,
+            f'PINNED_VERSION="${{PINNED_VERSION:-{package_version}}}"',
+            script,
         )
-        self.assertIn(f"| **Pinned SHA** | `{pinned_sha}` |", self.pin)
+        former_sha = "b3f2e5392350d32835a40455d5069c18cac47a97"
+        self.assertIn(former_sha, pin_frontmatter["upstream"]["notes"])
+        self.assertIn(
+            f"| **Former pinned SHA (audit only)** | `{former_sha}` |", self.pin
+        )
 
     def test_published_2025_05_agent_version_path_and_body_stay_together(self) -> None:
         module = _load_knowledge_agent_manager()
@@ -836,7 +848,7 @@ class FoundryIqGaContractTests(unittest.TestCase):
         )
 
     def test_major_version_records_rename(self) -> None:
-        self.assertEqual(_frontmatter(self.skill)["metadata"]["version"], "3.0.0")
+        self.assertEqual(_frontmatter(self.skill)["metadata"]["version"], "3.0.1")
         marketplace = json.loads(MARKETPLACE.read_text())
         plugin_version = json.loads(PLUGIN.read_text())["version"]
         self.assertEqual(plugin_version, marketplace["metadata"]["version"])

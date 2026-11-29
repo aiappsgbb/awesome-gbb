@@ -17,7 +17,7 @@ description: >
   (use foundry-mcp-aca), agent runtime (use foundry-hosted-agents), Work IQ,
   Fabric IQ or Web IQ.
 metadata:
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Foundry IQ Agent Framework Integration Skill
