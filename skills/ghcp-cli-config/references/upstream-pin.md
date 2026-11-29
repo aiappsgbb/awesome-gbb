@@ -6,9 +6,9 @@ upstream:
   type: github_repo
   repo: microsoft/playwright-mcp
   ref: main
-  pinned_sha: 8a13ef8e9f7385a0f89477922127f31cbfde9761
+  pinned_sha: 2337aff0213d28db41d3e3daf48cee19b3d0bd82
   pinned_commit_message: |
-    devops: restore npm publishing from GitHub Actions (#1734)
+    chore: skip fork PRs in the review bot workflow (#1875)
   license: Apache-2.0
   notes: |
     ghcp-cli-config relies on multiple public config references. microsoft/playwright-mcp is the GitHub upstream selected for SHA drift because the skill pins the Playwright MCP launch shape; Azure MCP and GHCP docs are revalidated as URLs.
@@ -35,7 +35,7 @@ validation:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    PINNED_SHA="${PINNED_SHA:-8a13ef8e9f7385a0f89477922127f31cbfde9761}"
+    PINNED_SHA="${PINNED_SHA:-2337aff0213d28db41d3e3daf48cee19b3d0bd82}"
     PINNED_VERSION="${PINNED_VERSION:-6.0.3}"
     WORK=".upstream-pin-smoke/ghcp-cli-config"
 
@@ -91,7 +91,7 @@ validation:
     - "canonical config URLs ok"
     - "sample config YAML parse ok"
   failure_signatures: []
-last_validated: 2026-09-14
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 0
 ---
@@ -111,7 +111,7 @@ Keep them in sync.
 |-------|-------|
 | **Upstream** | `microsoft/playwright-mcp` |
 | **Branch / tag** | `main` |
-| **Pinned SHA** | `8a13ef8e9f7385a0f89477922127f31cbfde9761` |
+| **Pinned SHA** | `2337aff0213d28db41d3e3daf48cee19b3d0bd82` |
 | **Pinned commit subject** | `devops: restore npm publishing from GitHub Actions (#1734)` |
 | **License** | `Apache-2.0` |
 | **First authored against** | `2026-05-15` |
@@ -143,7 +143,7 @@ git ls-remote https://github.com/microsoft/playwright-mcp main
 #!/usr/bin/env bash
 set -euo pipefail
 
-PINNED_SHA="${PINNED_SHA:-8a13ef8e9f7385a0f89477922127f31cbfde9761}"
+PINNED_SHA="${PINNED_SHA:-2337aff0213d28db41d3e3daf48cee19b3d0bd82}"
 PINNED_VERSION="${PINNED_VERSION:-6.0.3}"
 WORK=".upstream-pin-smoke/ghcp-cli-config"
 
