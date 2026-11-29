@@ -21,7 +21,7 @@ packages:
       live metric alerts in a resource group.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       DefaultAzureCredential chain.
@@ -52,7 +52,7 @@ validation:
     . .venv/bin/activate
     pip install --quiet \
         "azure-mgmt-monitor~=7.0.0" \
-        "azure-identity~=1.25.0" \
+        "azure-identity~=1.27.0" \
         "pyyaml~=6.0.0"
     python - <<'PY'
     from azure.mgmt.monitor import MonitorManagementClient
@@ -69,7 +69,7 @@ validation:
     - "ok azure-monitor-alert-baseline imports"
   failure_signatures: []
 
-last_validated: "2026-06-12"
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 0
 ---
@@ -116,7 +116,7 @@ python -m venv .venv
 . .venv/bin/activate
 pip install --quiet \
     "azure-mgmt-monitor~=7.0.0" \
-    "azure-identity~=1.25.0" \
+    "azure-identity~=1.27.0" \
     "pyyaml~=6.0.0"
 python - <<'PY'
 from azure.mgmt.monitor import MonitorManagementClient
