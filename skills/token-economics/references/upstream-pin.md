@@ -18,7 +18,7 @@ upstream:
 packages:
   - name: openai
     source: pypi
-    version: "3.56.0"
+    version: "3.59.0"
     upstream_changelog: https://github.com/openai/openai-python/releases
     notes: |
       Live-validated for tool_search (3.26.0 on 2026-10-14, 3.56.0 on
@@ -125,7 +125,7 @@ validation:
     set -euo pipefail
     python -m venv .venv-token-economics
     . .venv-token-economics/bin/activate
-    pip install --quiet "openai~=3.56.0" "azure-identity~=1.27.0"
+    pip install --quiet "openai~=3.59.0" "azure-identity~=1.27.0"
     SKILL_PY="$PIN_VALIDATION_REPO_ROOT/skills/token-economics/references/python"
     PYTHONPATH="$SKILL_PY" python -c "
     import measure_tool_search as m
@@ -183,8 +183,8 @@ validation:
     - "contract ok: router fee and cost"
     - "contract ok: arms and cases"
 
-last_validated: 2026-11-20
-validated_by: ricchi
+last_validated: 2026-11-29
+validated_by: copilot-bot
 ---
 
 ## Audit trail
