@@ -252,24 +252,24 @@ class FoundryRoutinesFixtureContractTests(unittest.TestCase):
 
     def test_install_contract_uses_current_bounded_dependencies(self) -> None:
         expected = (
-            '"azure-ai-projects~=2.4.0" '
-            '"azure-identity~=1.25.3" '
+            '"azure-ai-projects~=2.11.0" '
+            '"azure-identity~=1.27.0" '
             '"httpx~=0.28.1"'
         )
         self.assertIn(expected, SKILL.read_text(encoding="utf-8"))
         self.assertIn(expected, FIXTURE.read_text(encoding="utf-8"))
 
         pin = PIN.read_text(encoding="utf-8")
-        self.assertIn('"azure-ai-projects~=${PINNED_VERSION:-2.4.0}"', pin)
-        self.assertIn('"azure-identity~=1.25.3"', pin)
+        self.assertIn('"azure-ai-projects~=${PINNED_VERSION:-2.11.0}"', pin)
+        self.assertIn('"azure-identity~=1.27.0"', pin)
         self.assertIn('"httpx~=0.28.1"', pin)
 
     def test_pin_audit_trail_matches_current_frontmatter(self) -> None:
         pin = PIN.read_text(encoding="utf-8")
 
-        self.assertIn("| **Pinned version** | **2.4.0**", pin)
-        self.assertIn("`~=2.4.0` ≡ `>=2.4.0, <2.5.0`", pin)
-        self.assertIn("| `azure-ai-projects` | PyPI | **2.4.0**", pin)
+        self.assertIn("| **Pinned version** | **2.11.0**", pin)
+        self.assertIn("`~=2.11.0` ≡ `>=2.11.0, <2.12.0`", pin)
+        self.assertIn("| `azure-ai-projects` | PyPI | **2.11.0**", pin)
         self.assertIn("| `httpx` | PyPI | **0.28.1**", pin)
         self.assertNotIn("aif-awesome-gbb-ci", pin)
 

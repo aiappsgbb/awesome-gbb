@@ -147,7 +147,7 @@ class FoundryRoutinesUpstreamContractTests(unittest.TestCase):
     def test_pin_preserves_validation_date_but_corrects_old_cli_claims(self) -> None:
         raw = PIN.read_text(encoding="utf-8")
         metadata = yaml.safe_load(raw.split("---", 2)[1])
-        self.assertEqual(str(metadata["last_validated"]), "2026-08-17")
+        self.assertEqual(str(metadata["last_validated"]), "2026-11-29")
         issues = {issue["id"]: issue for issue in metadata["known_issues"]}
         self.assertIn("recurring", issues["KI-001"]["description"])
         self.assertIn("run list", issues["KI-002"]["description"])

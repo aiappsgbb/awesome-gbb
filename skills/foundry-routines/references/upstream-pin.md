@@ -155,11 +155,11 @@ audit trail. Keep them in sync.
 | Field | Value |
 |-------|-------|
 | **Upstream** | `azure-ai-projects` (PyPI) |
-| **Pinned version** | **2.4.0** (current routines surface) |
-| **Cap window** | `~=2.4.0` ≡ `>=2.4.0, <2.5.0` |
+| **Pinned version** | **2.11.0** (current routines surface) |
+| **Cap window** | `~=2.11.0` ≡ `>=2.11.0, <2.12.0` |
 | **License** | MIT |
 | **First authored against** | 2026-06-15 |
-| **Last re-validated** | 2026-08-17 |
+| **Last re-validated** | 2026-11-29 |
 
 The skill wraps the **routines preview surface** added in
 `azure-ai-projects` 2.2.0 (`client.beta.routines`). The SDK proxy
@@ -172,8 +172,8 @@ on every call, so consumers do not need to set it manually.
 
 | Package | Source | Pinned version | Notes |
 |---------|--------|----------------|-------|
-| `azure-ai-projects` | PyPI | **2.4.0** | Current validated version; routines first appeared in 2.2.0. |
-| `azure-identity` | PyPI | **1.25.3** | `DefaultAzureCredential`. Stable, low churn. |
+| `azure-ai-projects` | PyPI | **2.11.0** | Current validated version; routines first appeared in 2.2.0. |
+| `azure-identity` | PyPI | **1.27.0** | `DefaultAzureCredential`. Stable, low churn. |
 | `httpx` | PyPI | **0.28.1** | Explicit compatibility dependency for an upstream packaging gap. |
 
 ---
@@ -183,7 +183,7 @@ on every call, so consumers do not need to set it manually.
 The `validation.script` above runs a pure PyPI import smoke against the
 pinned `azure-ai-projects` version. It proves:
 
-1. The SDK installs cleanly within its `~=2.4.0` cap window.
+1. The SDK installs cleanly within its `~=2.11.0` cap window.
 2. `client.beta.routines` exists (the preview surface is present).
 3. The accessor returns a `_OperationMethodHeaderProxy` (the wrapper
    that auto-injects the `Foundry-Features: Routines=V1Preview`
@@ -221,12 +221,12 @@ pinned `azure-ai-projects` version. It proves:
 
 | Check | Result | Evidence |
 |-------|--------|----------|
-| `azure-ai-projects~=2.4.0` install | ✅ | `azure-ai-projects==2.4.0` |
+| `azure-ai-projects~=2.11.0` install | ✅ | `azure-ai-projects==2.11.0` |
 | `client.beta.routines` surface present | ✅ | `routines-surface-ok` |
 | 8-method proxy intact | ✅ | `routines-methods: ['create_or_update', 'delete', 'disable', 'dispatch', 'enable', 'get', 'list', 'list_runs']` |
 | Live E2E (Sweden Central) | ✅ | See `copilot-cli-matrix` job log for `foundry-routines` leg |
 
-Captured at `last_validated: 2026-08-17` by `copilot-bot`.
+Captured at `last_validated: 2026-11-29` by `copilot-bot`.
 
 Additional, separately scoped **manual** acceptance on 2026-09-13 verified the
 current SDK lifecycle and the azd imperative/declarative paths; see
