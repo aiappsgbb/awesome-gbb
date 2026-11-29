@@ -19,7 +19,7 @@ packages:
       role_assignments.list_for_scope() and role_definitions.get().
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       DefaultAzureCredential chain.
@@ -43,7 +43,7 @@ validation:
     . .venv/bin/activate
     pip install --quiet \
         "azure-mgmt-authorization~=4.0.0" \
-        "azure-identity~=1.25.0"
+        "azure-identity~=1.27.0"
     python - <<'PY'
     from azure.mgmt.authorization import AuthorizationManagementClient
     from azure.mgmt.authorization.models import RoleAssignment, RoleDefinition
@@ -58,7 +58,7 @@ validation:
     - "ok foundry-rbac-audit imports"
   failure_signatures: []
 
-last_validated: "2026-06-12"
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 0
 ---
@@ -104,7 +104,7 @@ python -m venv .venv
 . .venv/bin/activate
 pip install --quiet \
     "azure-mgmt-authorization~=4.0.0" \
-    "azure-identity~=1.25.0"
+    "azure-identity~=1.27.0"
 python - <<'PY'
 from azure.mgmt.authorization import AuthorizationManagementClient
 from azure.mgmt.authorization.models import RoleAssignment, RoleDefinition
