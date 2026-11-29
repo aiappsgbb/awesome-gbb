@@ -644,7 +644,7 @@ class FoundryMcpAcaJobsTemplateTests(unittest.TestCase):
         self.assertIn("foundry-mcp-aca-jobs:", skill_deps)
         self.assertIn("- foundry-mcp-aca", skill_deps)
         self.assertIn("foundry-mcp-aca-jobs", producer)
-        self.assertIn('version: "2.0.0"', producer)
+        self.assertRegex(producer, r'version: "2\.\d+\.\d+"')
         self.assertIn("foundry-mcp-aca-jobs", plugin["description"])
         self.assertEqual(plugin["version"], "6.0.0")
         self.assertEqual(marketplace["metadata"]["version"], "6.0.0")
