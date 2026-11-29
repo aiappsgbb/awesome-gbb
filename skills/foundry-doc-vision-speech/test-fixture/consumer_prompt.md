@@ -94,7 +94,7 @@ work against live Azure.
 python -m pip install --quiet \
   "azure-identity~=1.25.3" \
   "azure-ai-documentintelligence~=1.0.2" \
-  "azure-cognitiveservices-speech~=1.51.0" \
+  "azure-cognitiveservices-speech~=1.53.1" \
   "Pillow~=11.3.0" \
   "requests~=2.32.0" \
   && echo "STEP1_INSTALL=OK"
