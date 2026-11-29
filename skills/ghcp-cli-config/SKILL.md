@@ -17,7 +17,7 @@ description: >
   commands (runtime, not config), Cursor or Claude Code config (different
   runtimes).
 metadata:
-  version: "1.0.7"
+  version: "1.0.8"
 ---
 
 # GHCP CLI Config
