@@ -842,7 +842,7 @@ After wiring all 3 layers, execute this gate:
 - ACA env LAW + AppIn binding: <https://learn.microsoft.com/azure/container-apps/observability>
 - KQL reference: <https://learn.microsoft.com/azure/data-explorer/kusto/query/>
 - Foundry Insights (agent insights monitors): <https://learn.microsoft.com/azure/foundry/observability/how-to/agent-insights>
-- `AgentInsightMonitorsOperations` (azure-ai-projects): <https://learn.microsoft.com/python/api/azure-ai-projects/azure.ai.projects.operations.agentinsightmonitorsoperations>
+- `AgentInsightMonitorsOperations` (azure-ai-projects): <https://learn.microsoft.com/python/api/azure-ai-projects/azure.ai.projects.operations.betaagentinsightmonitorsoperations>
 
 Related skills: `threadlight-deploy`, `threadlight-safe-check`,
 `foundry-hosted-agents`, `foundry-mcp-aca`, `foundry-teams-bot`,

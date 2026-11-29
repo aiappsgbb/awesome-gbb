@@ -42,7 +42,7 @@ docs_to_revalidate:
   - https://learn.microsoft.com/azure/data-explorer/kusto/query/
   - https://pypi.org/project/azure-monitor-opentelemetry/
   - https://learn.microsoft.com/azure/foundry/observability/how-to/agent-insights
-  - https://learn.microsoft.com/python/api/azure-ai-projects/azure.ai.projects.operations.agentinsightmonitorsoperations
+  - https://learn.microsoft.com/python/api/azure-ai-projects/azure.ai.projects.operations.betaagentinsightmonitorsoperations
 
 known_issues:
   - id: KI-001
