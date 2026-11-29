@@ -13,14 +13,14 @@ upstream:
 packages:
   - name: azure-ai-projects
     source: pypi
-    version: "2.6.0"
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: |
       Native create/create_from_files, get_version, download_version, and
       update(default_version=...) with allow_preview=True.
   - name: agent-framework-core
     source: pypi
-    version: "1.17.0"
+    version: "1.26.0"
     upstream_changelog: https://pypi.org/project/agent-framework-core/#history
     notes: |
       Provides SkillsProvider, SkillsSource, SkillFrontmatter, and InlineSkill.
@@ -28,7 +28,7 @@ packages:
       no MAF imports. The adapter retains the legacy InlineSkill constructor.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       AzureCliCredential used for isolated manual live validation.
@@ -64,7 +64,7 @@ validation:
     set -euo pipefail
     python -m venv .venv
     . .venv/bin/activate
-    pip install --quiet "azure-ai-projects~=2.6.0" "agent-framework-core~=1.17.0" "azure-identity~=1.25.3" "httpx~=0.28.1"
+    pip install --quiet "azure-ai-projects~=2.11.0" "agent-framework-core~=1.26.0" "azure-identity~=1.27.0" "httpx~=0.28.1"
     python - <<'PY'
     from azure.ai.projects import AIProjectClient
     from azure.identity import DefaultAzureCredential
@@ -86,7 +86,7 @@ validation:
     - "ok foundry-skill-catalog imports"
     - "ok native Skills version methods"
 
-last_validated: 2026-09-13
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 1
 ---
