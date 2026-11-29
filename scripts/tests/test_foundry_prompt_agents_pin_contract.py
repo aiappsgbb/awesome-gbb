@@ -31,8 +31,8 @@ class FoundryPromptAgentsPinContractTests(unittest.TestCase):
         self.assertEqual(2, len(lines))
         for line in lines:
             with self.subTest(line=line):
-                self.assertIn('"azure-ai-projects~=2.4.0"', line)
-                self.assertIn('"azure-identity~=1.25.3"', line)
+                self.assertIn('"azure-ai-projects~=2.11.0"', line)
+                self.assertIn('"azure-identity~=1.27.0"', line)
                 self.assertIn('"httpx~=0.28.1"', line)
 
 
