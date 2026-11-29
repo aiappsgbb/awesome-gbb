@@ -12,7 +12,7 @@ description: >
   deployment (use foundry-mcp-aca), Foundry IQ knowledge retrieval (use foundry-iq-agent-integration),
   real-time voice / Voice Live (use foundry-voice-live).
 metadata:
-  version: "1.2.11"
+  version: "1.2.12"
 ---
 
 # Foundry Doc / Vision / Speech

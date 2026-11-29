@@ -11,7 +11,7 @@ upstream:
 packages:
   - name: azure-ai-projects
     source: pypi
-    version: "2.3.0"
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: |
       Toolbox preview floor is recorded as >=2.1.0; direct Foundry client patterns require >=2.0.0.
@@ -22,13 +22,13 @@ packages:
       will keep proposing 2.4.0; re-check `agent-framework-foundry`'s bound before accepting.
   - name: agent-framework
     source: pypi
-    version: "1.13.0"
+    version: "1.26.0"
     upstream_changelog: https://pypi.org/project/agent-framework/#history
     notes: |
       MAF package family used by the FoundryChatClient vision path.
   - name: agent-framework-foundry
     source: pypi
-    version: "1.10.4"
+    version: "1.16.2"
     upstream_changelog: https://pypi.org/project/agent-framework-foundry/#history
     notes: |
       FoundryChatClient import surface for standalone vision agents.
@@ -40,7 +40,7 @@ packages:
       SDK floor recorded for the Document Intelligence v4 GA REST surface `2024-11-30`.
   - name: azure-cognitiveservices-speech
     source: pypi
-    version: "1.51.1"
+    version: "1.53.1"
     upstream_changelog: https://pypi.org/project/azure-cognitiveservices-speech/#history
     notes: |
       SDK floor recorded for SpeechConfig token_credential support.
@@ -71,11 +71,11 @@ validation:
     python -m venv .venv
     . .venv/bin/activate
     pip install --quiet \
-      "azure-ai-projects~=2.3.0" \
-      "agent-framework~=1.13.0" \
-      "agent-framework-foundry~=1.10.4" \
+      "azure-ai-projects~=2.11.0" \
+      "agent-framework~=1.26.0" \
+      "agent-framework-foundry~=1.16.2" \
       "azure-ai-documentintelligence~=1.0.2" \
-      "azure-cognitiveservices-speech~=1.51.1"
+      "azure-cognitiveservices-speech~=1.53.1"
     python - <<'PY'
     from azure.ai.projects.aio import AIProjectClient
     from agent_framework.foundry import FoundryChatClient
@@ -87,8 +87,8 @@ validation:
     - "manual validation required"
     - "ok foundry-doc-vision-speech imports"
 
-last_validated: 2026-08-13
-validated_by: ricchi
+last_validated: 2026-11-29
+validated_by: copilot-bot
 known_issues_count: 1
 ---
 
