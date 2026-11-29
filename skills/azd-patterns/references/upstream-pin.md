@@ -7,7 +7,7 @@ upstream:
   type: github_repo
   repo: microsoft/azure-skills
   ref: main
-  pinned_sha: 8f8c72bb9e22aee4366e07aadfd5766ef9add8f4
+  pinned_sha: 7847020998043c6231929b364c35393b7cdab270
   license: MIT
   notes: |
     azd-patterns is mostly internal IP (tier C), but v1.1.3 borrowed three
@@ -74,7 +74,7 @@ validation:
     - "azure-skills/entra-agent-id: HTTP 200"
     - "VALIDATION_PASSED"
 
-last_validated: 2026-07-06
+last_validated: 2026-11-29
 validated_by: copilot-bot
 ---
 
