@@ -16,7 +16,7 @@ description: >
   Functions / Logic Apps), agent runtime (use foundry-prompt-agents
   or foundry-hosted-agents).
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # Microsoft Foundry Routines — Reference Guide

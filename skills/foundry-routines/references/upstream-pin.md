@@ -15,7 +15,7 @@ upstream:
 packages:
   - name: azure-ai-projects
     source: pypi
-    version: "2.4.0"
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: |
       Current validated routines package. The routines surface first
@@ -24,7 +24,7 @@ packages:
       client.beta.routines and raise AttributeError.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       DefaultAzureCredential for authentication. Stable, low churn.
@@ -104,7 +104,7 @@ validation:
     set -euo pipefail
     python -m venv .venv-routines
     . .venv-routines/bin/activate
-    pip install --quiet "azure-ai-projects~=${PINNED_VERSION:-2.4.0}" "azure-identity~=1.25.3" "httpx~=0.28.1"
+    pip install --quiet "azure-ai-projects~=${PINNED_VERSION:-2.11.0}" "azure-identity~=1.27.0" "httpx~=0.28.1"
     python -c "
     import azure.ai.projects as _m
     print(f'azure-ai-projects=={_m.__version__}')
@@ -136,7 +136,7 @@ validation:
     - "routines-surface-ok"
     - "routines-methods:"
 
-last_validated: 2026-08-17
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 5
 ---
