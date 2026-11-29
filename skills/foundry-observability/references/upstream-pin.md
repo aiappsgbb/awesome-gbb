@@ -11,7 +11,7 @@ upstream:
 packages:
   - name: azure-monitor-opentelemetry
     source: pypi
-    version: "1.8.9"
+    version: "1.8.12"
     upstream_changelog: https://pypi.org/project/azure-monitor-opentelemetry/#history
     notes: |
       Single dependency recorded in SKILL.md; it transitively pins compatible opentelemetry-* packages and Azure Monitor exporters.
@@ -67,7 +67,7 @@ validation:
     set -euo pipefail
     python -m venv .venv
     . .venv/bin/activate
-    pip install --quiet "azure-monitor-opentelemetry~=1.8.9" "azure-monitor-query~=2.0.0" "azure-ai-projects~=2.11.0"
+    pip install --quiet "azure-monitor-opentelemetry~=1.8.12" "azure-monitor-query~=2.0.0" "azure-ai-projects~=2.11.0"
     python - <<'PY'
     from azure.monitor.opentelemetry import configure_azure_monitor
     from azure.monitor.query import LogsQueryClient
@@ -80,8 +80,8 @@ validation:
   expected_output:
     - "ok foundry-observability imports"
 
-last_validated: 2026-11-21
-validated_by: unsafecode
+last_validated: 2026-11-29
+validated_by: copilot-bot
 known_issues_count: 1
 ---
 

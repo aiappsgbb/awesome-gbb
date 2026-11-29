@@ -18,7 +18,7 @@ description: >
   DO NOT USE FOR: continuous eval (foundry-evals), pre-deploy gates
   (threadlight-safe-check), Foundry IQ monitoring (foundry-iq-agent-integration).
 metadata:
-  version: "1.3.1"
+  version: "1.3.2"
 ---
 
 # Foundry Observability
