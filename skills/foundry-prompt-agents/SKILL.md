@@ -18,7 +18,7 @@ description: >
   MCP server deployment (use foundry-mcp-aca), agent evaluation (use
   foundry-evals), KB retrieval (use foundry-iq-agent-integration).
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # Microsoft Foundry Prompt Agents — Reference Guide
