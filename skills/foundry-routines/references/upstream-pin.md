@@ -132,7 +132,7 @@ validation:
     print('routines-methods:', sorted(expected))
     "
   expected_output:
-    - "azure-ai-projects==2.4.0"
+    - "azure-ai-projects==2.11.0"
     - "routines-surface-ok"
     - "routines-methods:"
 
@@ -195,7 +195,7 @@ pinned `azure-ai-projects` version. It proves:
 
 **Expected output** must contain (substring match):
 
-- `azure-ai-projects==2.4.0`
+- `azure-ai-projects==2.11.0`
 - `routines-surface-ok`
 - `routines-methods:`
 
