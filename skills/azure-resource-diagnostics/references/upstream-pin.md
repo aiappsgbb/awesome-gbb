@@ -23,7 +23,7 @@ packages:
     purpose: "Resource listing by resource group"
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     purpose: "DefaultAzureCredential chain"
 
@@ -45,7 +45,7 @@ validation:
     set -euo pipefail
     pip install -q "azure-mgmt-monitor~=7.0.0" \
                     "azure-mgmt-resource~=26.0.0" \
-                    "azure-identity~=1.25.3"
+                    "azure-identity~=1.27.0"
     python -c "from azure.mgmt.monitor import MonitorManagementClient; print('MON OK')"
     python -c "from azure.mgmt.resource.resources import ResourceManagementClient; print('RES OK')"
     python -c "from azure.identity import DefaultAzureCredential; print('CRED OK')"
@@ -55,7 +55,7 @@ validation:
     - "CRED OK"
   failure_signatures: []
 
-last_validated: "2026-06-29"
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 0
 ---
