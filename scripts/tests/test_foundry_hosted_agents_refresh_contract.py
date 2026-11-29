@@ -57,9 +57,9 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             "agent-framework-core~=1.14.0",
             "agent-framework-foundry~=1.11.0",
             "agent-framework-foundry-hosting==1.0.0b260813",
-            "azure-ai-agentserver-core==2.1.0b1",
-            "azure-ai-agentserver-responses==2.1.0b1",
-            "azure-ai-agentserver-invocations==1.1.0b1",
+            "azure-ai-agentserver-core~=2.3.0",
+            "azure-ai-agentserver-responses~=2.4.0",
+            "azure-ai-agentserver-invocations~=1.3.0",
             "azure-ai-projects~=2.3.0",
             "azure-identity~=1.25.3",
             "mcp~=1.29.0",
@@ -95,19 +95,22 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         self.assertIn("use the current canonical 1.14 stack", self.skill)
         self.assertNotIn("use the current canonical 1.13 stack", self.skill)
         self.assertIn(
-            "Agent Server Responses/Core `2.1.0b1`",
+            "the GA train Responses `2.4.0` / Core `2.3.0` / Invocations\n> `1.3.0`",
             self.skill,
         )
-        self.assertIn("Agent Server Invocations `1.1.0b1`", self.skill)
         for package, version in (
-            ("azure-ai-agentserver-core", "2.1.0b1"),
-            ("azure-ai-agentserver-responses", "2.1.0b1"),
-            ("azure-ai-agentserver-invocations", "1.1.0b1"),
+            ("azure-ai-agentserver-core", "2.3.0"),
+            ("azure-ai-agentserver-responses", "2.4.0"),
+            ("azure-ai-agentserver-invocations", "1.3.0"),
         ):
+            self.assertEqual(package_versions[package], version)
             self.assertIn(
-                f'assert version("{package}") == "{version}"',
+                f'assert version("{package}").startswith("{version.rsplit(".", 1)[0]}.")',
                 self.validation_script,
             )
+        for surface in (self.skill, self.fixture, self.validation_script):
+            self.assertNotRegex(surface, r"agentserver-(core|responses)==2\.1\.0b1")
+            self.assertNotIn("agentserver-invocations==1.1.0b1", surface)
         self.assertIn("- agent-framework-core ~= 1.14.0", self.timeout)
         self.assertIn("- agent-framework-foundry ~= 1.11.0", self.timeout)
 
@@ -118,7 +121,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         self.assertNotIn("- agent-framework-foundry ~= 1.10.1", self.timeout)
 
     def test_pin_records_refresh_validation_date(self) -> None:
-        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-11-21")
+        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-11-29")
         self.assertNotIn("this 2026-08-04 validation", self.pin)
 
     def test_historical_upgrade_recipes_are_guarded_from_copying(self) -> None:
@@ -176,9 +179,9 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             "agent-framework-core~=1.14.0",
             "agent-framework-foundry~=1.11.0",
             "agent-framework-foundry-hosting==1.0.0b260813",
-            "azure-ai-agentserver-core==2.1.0b1",
-            "azure-ai-agentserver-responses==2.1.0b1",
-            "azure-ai-agentserver-invocations==1.1.0b1",
+            "azure-ai-agentserver-core~=2.3.0",
+            "azure-ai-agentserver-responses~=2.4.0",
+            "azure-ai-agentserver-invocations~=1.3.0",
             "azure-ai-projects~=2.3.0",
             "azure-identity~=1.25.3",
             "mcp~=1.29.0",

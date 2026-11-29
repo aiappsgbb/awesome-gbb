@@ -21,9 +21,14 @@ azure-ai-agentserver-responses==2.4.0
 2.4.0 requires `azure-ai-agentserver-core>=2.3.0,<3`.
 
 This is a separate profile from the MAF container profile in SKILL.md
-(`agent-framework-foundry-hosting==1.0.0b260813` with Agent Server 2.1.0b1).
-Do not raise those MAF pins to get resilience: refresh the MAF profile on its own
-when the hosting adapter is validated against Agent Server 2.3/2.4.
+(`agent-framework-foundry-hosting==1.0.0b260813`). Since 2026-11-29 that profile
+pins the same GA Agent Server line (`core~=2.3.0`, `responses~=2.4.0`,
+`invocations~=1.3.0`), but resilience is still documented only for handlers
+written against the Agent Server SDK directly, not through the MAF hosting
+adapter. Refresh each profile on its own.
+**Tested** (local, MAF profile on core 2.3.0 / responses 2.4.0, Python 3.12,
+Nov 2026): the canonical `main.py` logs `Responses resilience: DISABLED` at
+startup. That is expected for the MAF profile; it is not a crash-resilient host.
 
 ## Background is not resilience
 

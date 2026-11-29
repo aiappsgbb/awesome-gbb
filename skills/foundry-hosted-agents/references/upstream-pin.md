@@ -34,32 +34,36 @@ packages:
       Beta pre-release pinned EXACT per AGENTS.md § 9.5. PEP 440 treats
       ~=1.0.0bN as >=1.0.0bN, <1.1 — pip drifts to later betas. Keep the
       exact ==1.0.0b260813 pin for this 2026-08-18 validation. This beta
-      moves agentserver core + Responses together to >=2.1.0b1,<3 and
-      agentserver invocations to >=1.1.0b1,<2. Do NOT change the specifier
+      declares agentserver core + Responses >=2.1.0b1,<3 and agentserver
+      invocations >=1.1.0b1,<2; the GA Agent Server train (core 2.3.0,
+      responses 2.4.0, invocations 1.3.0) satisfies those ranges and was
+      validated with it on 2026-11-29. Do NOT change the specifier
       shape from ==1.0.0bN to ~= without a corresponding AGENTS.md § 9.5
       amendment.
   - name: azure-ai-agentserver-core
     source: pypi
-    version: "2.1.0b1"
+    version: "2.3.0"
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-core/#history
     notes: |
-      Exact beta pin required so uv admits the Agent Server 2.1 prerelease
-      (MAF container profile). The resilient Responses profile pins GA
-      2.3.0 separately in references/python/resilience/requirements.txt
-      (KI-011); refresh both profiles independently.
+      GA, direct ~=2.3.0 pin (MAF container profile). Moved off 2.1.0b1 on
+      2026-11-29: hosting b260813 accepts >=2.1.0b1,<3, so the beta is no
+      longer needed. The direct pin keeps the validated train explicit
+      instead of floating transitively. The resilient Responses profile
+      pins the same GA line exactly in
+      references/python/resilience/requirements.txt (KI-011).
   - name: azure-ai-agentserver-responses
     source: pypi
-    version: "2.1.0b1"
+    version: "2.4.0"
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-responses/#history
     notes: |
-      Exact beta pin paired with core 2.1.0b1 and hosting b260813 (MAF
-      container profile). The resilient Responses profile pins GA 2.4.0
-      separately (KI-011).
+      GA, direct ~=2.4.0 pin paired with core ~=2.3.0 (2.4.0 requires
+      core>=2.3.0,<3) and hosting b260813 (MAF container profile). The
+      resilient Responses profile pins 2.4.0 exactly (KI-011).
   - name: azure-ai-agentserver-invocations
     source: pypi
-    version: "1.1.0b1"
+    version: "1.3.0"
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-invocations/#history
-    notes: Exact beta pin paired with the hosting b260813 release train.
+    notes: GA, direct ~=1.3.0 pin (requires core>=2.3.0,<3); within hosting b260813's >=1.1.0b1,<2 range.
   - name: azure-ai-projects
     source: pypi
     version: "2.3.0"
@@ -208,7 +212,7 @@ known_issues:
     status: open
     workaround_location: SKILL.md § "Dependencies (pyproject.toml)"
   - id: KI-010
-    description: agent-framework-foundry-hosting 1.0.0b260813 requires direct exact Agent Server core + Responses 2.1.0b1 and invocations 1.1.0b1 pins for uv prerelease admission, plus mcp>=1.24,<2.
+    description: agent-framework-foundry-hosting 1.0.0b260813 requires mcp>=1.24,<2 and Agent Server core/Responses >=2.1.0b1,<3 plus invocations >=1.1.0b1,<2. Since 2026-11-29 the canonical stack pins the GA Agent Server train directly (core ~=2.3.0, Responses ~=2.4.0, invocations ~=1.3.0) instead of the 2.1.0b1/1.1.0b1 betas.
     upstream_url: https://pypi.org/project/agent-framework-foundry-hosting/
     status: open
   - id: KI-011
@@ -216,7 +220,8 @@ known_issues:
       Crash-resilient Responses (resilient_background, checkpoints,
       starting_after reconnect) is documented against GA
       azure-ai-agentserver-core==2.3.0 + azure-ai-agentserver-responses==2.4.0,
-      a separate profile from the MAF hosting beta (Agent Server 2.1.0b1).
+      used directly without the MAF hosting adapter (the MAF profile now
+      pins the same GA Agent Server line).
       Learn Python snippets use ResponseEventStream.from_snapshot,
       context.conversation_chain_metadata, context.is_shutting_down and
       TaskContext.metadata, which these wheels do not expose. Without the
@@ -248,9 +253,9 @@ validation:
       "agent-framework-core~=1.14.0" \
       "agent-framework-foundry~=1.11.0" \
       "agent-framework-foundry-hosting==1.0.0b260813" \
-      "azure-ai-agentserver-core==2.1.0b1" \
-      "azure-ai-agentserver-responses==2.1.0b1" \
-      "azure-ai-agentserver-invocations==1.1.0b1" \
+      "azure-ai-agentserver-core~=2.3.0" \
+      "azure-ai-agentserver-responses~=2.4.0" \
+      "azure-ai-agentserver-invocations~=1.3.0" \
       "azure-ai-projects~=2.3.0" \
       "azure-identity~=1.25.3" \
       "mcp~=1.29.0" \
@@ -282,9 +287,9 @@ validation:
         "agent-framework-core~=1.14.0",
         "agent-framework-foundry~=1.11.0",
         "agent-framework-foundry-hosting==1.0.0b260813",
-        "azure-ai-agentserver-core==2.1.0b1",
-        "azure-ai-agentserver-responses==2.1.0b1",
-        "azure-ai-agentserver-invocations==1.1.0b1",
+        "azure-ai-agentserver-core~=2.3.0",
+        "azure-ai-agentserver-responses~=2.4.0",
+        "azure-ai-agentserver-invocations~=1.3.0",
         "azure-ai-projects~=2.3.0",
         "azure-identity~=1.25.3",
         "mcp~=1.29.0",
@@ -294,9 +299,9 @@ validation:
         "agent-framework-core": "1.14.0",
         "agent-framework-foundry": "1.11.0",
         "agent-framework-foundry-hosting": "1.0.0b260813",
-        "azure-ai-agentserver-core": "2.1.0b1",
-        "azure-ai-agentserver-responses": "2.1.0b1",
-        "azure-ai-agentserver-invocations": "1.1.0b1",
+        "azure-ai-agentserver-core": "2.3.0",
+        "azure-ai-agentserver-responses": "2.4.0",
+        "azure-ai-agentserver-invocations": "1.3.0",
         "azure-ai-projects": "2.3.0",
         "azure-identity": "1.25.3",
         "mcp": "1.29.0",
@@ -401,9 +406,9 @@ validation:
     assert version("agent-framework-core").startswith("1.14.")
     assert version("agent-framework-foundry").startswith("1.11.")
     assert version("agent-framework-foundry-hosting") == "1.0.0b260813"
-    assert version("azure-ai-agentserver-core") == "2.1.0b1"
-    assert version("azure-ai-agentserver-responses") == "2.1.0b1"
-    assert version("azure-ai-agentserver-invocations") == "1.1.0b1"
+    assert version("azure-ai-agentserver-core").startswith("2.3.")
+    assert version("azure-ai-agentserver-responses").startswith("2.4.")
+    assert version("azure-ai-agentserver-invocations").startswith("1.3.")
     assert version("azure-ai-projects").startswith("2.3.")
     assert version("azure-identity").startswith("1.25.")
     assert version("mcp").startswith("1.29.")
@@ -453,7 +458,7 @@ validation:
     - "ok resilient recovery test"
     - "ok copilot import overlap detected"
 
-last_validated: 2026-11-21
+last_validated: 2026-11-29
 validated_by: unsafecode
 known_issues_count: 11
 ---

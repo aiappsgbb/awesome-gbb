@@ -7,9 +7,9 @@
 # Five pyproject mistakes this file prevents:
 #   1. `agent-framework>=1.14.0` meta-package — floating/transitive
 #      resolution is non-deterministic. Pin hosted-agent sub-packages directly.
-#   2. Transitive Agent Server beta packages — uv does not admit their
-#      prereleases under `if-necessary-or-explicit` unless they are direct.
-#      Pin the coherent core/responses/invocations beta train exactly.
+#   2. Transitive Agent Server packages — hosting b260813 only declares
+#      `>=2.1.0b1` / `>=1.1.0b1` floors, so the train would float. Pin the
+#      validated GA core/responses/invocations train directly (no betas).
 #   3. Floating `azure-ai-projects` via transitive resolution — pin direct
 #      `azure-ai-projects~=2.3.0` because Foundry is still held below 2.4.
 #   4. `agent-framework-core[mcp]` extra — does NOT exist. MCP tools
@@ -31,9 +31,9 @@ dependencies = [
     "agent-framework-core~=1.14.0",
     "agent-framework-foundry~=1.11.0",
     "agent-framework-foundry-hosting==1.0.0b260813",
-    "azure-ai-agentserver-core==2.1.0b1",
-    "azure-ai-agentserver-responses==2.1.0b1",
-    "azure-ai-agentserver-invocations==1.1.0b1",
+    "azure-ai-agentserver-core~=2.3.0",
+    "azure-ai-agentserver-responses~=2.4.0",
+    "azure-ai-agentserver-invocations~=1.3.0",
     "azure-ai-projects~=2.3.0",
     "azure-identity~=1.25.3",
     "mcp~=1.29.0",
