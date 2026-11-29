@@ -12,9 +12,9 @@ upstream:
   type: github_repo
   repo: microsoft/sre-agent
   ref: main
-  pinned_sha: ff0dbd97a1bdce6ada83b5d119bd13a389ccae9d
+  pinned_sha: f0f33638745d00b50eea95d1f8030d122b79c090
   pinned_commit_message: |
-    Merge pull request #172 from dm-chelupati/fix/e2e-bugs
+    Merge pull request #425 from dm-chelupati/add-caldova-retail-ops-lab
   license: MIT
   notes: |
     This skill is a thin GBB wrapper around microsoft/sre-agent. We do NOT
@@ -106,7 +106,7 @@ validation:
     - "404"
     - "Could not resolve host"
 
-last_validated: 2026-06-18
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 4
 ---
