@@ -263,8 +263,12 @@ Create an isolated virtual environment and install the bounded stable stack:
 python3 -m venv /tmp/ghcp-hosted-agents-venv
 /tmp/ghcp-hosted-agents-venv/bin/pip install --quiet \
   "azure-ai-projects~=2.3.0" \
-  "azure-identity~=1.25.3"
+  "azure-identity~=1.25.3" \
+  "httpx~=0.28.1"
 ```
+
+`httpx` is explicit because `azure-ai-projects` imports it while current
+`openai` 3.x releases depend on `httpx2` instead.
 
 Use a Bash heredoc to write the following program to
 `/tmp/ghcp-hosted-agents-version-check.py`, then run it once with
