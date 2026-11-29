@@ -15,7 +15,7 @@ description: >
   dashboards/budgets (use foundry-cost-monitoring), Foundry Toolbox tool search (use
   foundry-toolbox), hosted-agent cache breakpoints (use foundry-hosted-agents).
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # Token economics
