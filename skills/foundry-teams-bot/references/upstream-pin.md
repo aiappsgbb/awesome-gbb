@@ -41,7 +41,7 @@ packages:
       Teams-specific hosting helpers from the template requirements.
   - name: azure-ai-projects
     source: pypi
-    version: "2.10.0"
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: |
       Foundry project SDK floor used by the bot-to-agent invocation patterns.
@@ -95,7 +95,7 @@ validation:
       "microsoft-agents-hosting-aiohttp~=1.9.0" \
       "microsoft-agents-hosting-core~=1.9.0" \
       "microsoft-agents-hosting-teams~=1.9.0" \
-      "azure-ai-projects~=2.10.0" \
+      "azure-ai-projects~=2.11.0" \
       "azure-identity~=1.27.0" \
       "aiohttp~=3.13.5" \
       "python-dotenv~=1.2.2"
@@ -118,8 +118,8 @@ validation:
   expected_output:
     - "ok foundry-teams-bot imports and manifest parse"
 
-last_validated: 2026-11-09
-validated_by: unsafecode
+last_validated: 2026-11-29
+validated_by: copilot-bot
 known_issues_count: 1
 ---
 
