@@ -87,12 +87,12 @@ Run this block verbatim:
 
 ```bash
 set -euo pipefail
-pip install --quiet "azure-ai-projects~=2.4.0" "azure-identity~=1.25.3" "httpx~=0.28.1"
+pip install --quiet "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "httpx~=0.28.1"
 python3 - <<'PY'
 import azure.ai.projects as projects
 
 parts = tuple(int(part) for part in projects.__version__.split(".")[:2])
-assert parts == (2, 4), f"azure-ai-projects outside ~=2.4.0: {projects.__version__}"
+assert parts == (2, 11), f"azure-ai-projects outside ~=2.11.0: {projects.__version__}"
 print(f"azure-ai-projects=={projects.__version__}")
 PY
 ```
