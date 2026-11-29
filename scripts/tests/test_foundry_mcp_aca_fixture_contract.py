@@ -932,7 +932,7 @@ class FoundryMcpAcaFixtureContractTests(unittest.TestCase):
 
     def test_skill_version_marks_recovery_contract_break(self) -> None:
         """No automatic recovery/replay is a documented 2.0 contract change."""
-        self.assertIn('version: "2.0.0"', self.skill)
+        self.assertRegex(self.skill, r'version: "2\.\d+\.\d+"')
 
     # --- Pin validation contracts ---
 

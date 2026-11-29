@@ -28,19 +28,19 @@ packages:
       MCP protocol package; version pulled transitively by fastmcp (fastmcp 3.4.5 requires mcp>=1.24.0,<2.0). Hold is independent of FastMCP hold — mcp 2.0 would be a breaking protocol change requiring separate revalidation.
   - name: azure-mgmt-appcontainers
     source: pypi
-    version: "5.0.0"
+    version: "5.1.0"
     upstream_changelog: https://pypi.org/project/azure-mgmt-appcontainers/#history
     notes: |
       Azure Container Apps management SDK. MAJOR bump from 4.0.0; jobs.get/begin_create_or_update API is preserved.
   - name: azure-cosmos
     source: pypi
-    version: "4.16.3"
+    version: "4.17.1"
     upstream_changelog: https://pypi.org/project/azure-cosmos/#history
     notes: |
       Async Cosmos MCP path requires the >=4.15 query_items signature discipline documented in SKILL.md.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       Keyless Azure SDK authentication floor from the reference requirements.
@@ -52,7 +52,7 @@ packages:
       Required async HTTP transport for azure-cosmos in the Python Cosmos MCP server.
   - name: azure-keyvault-secrets
     source: pypi
-    version: "4.11.0"
+    version: "4.12.0"
     upstream_changelog: https://pypi.org/project/azure-keyvault-secrets/#history
     notes: |
       SecretClient — Layer 3 secret-metadata tool (secret_status) in secure_server.py; returns metadata only, never values.
@@ -86,10 +86,10 @@ validation:
     pip install --quiet \
       "fastmcp~=2.14.7" \
       "mcp~=1.29.0" \
-      "azure-mgmt-appcontainers~=5.0.0" \
-      "azure-cosmos~=4.16.3" \
-      "azure-identity~=1.25.3" \
-      "azure-keyvault-secrets~=4.11.0" \
+      "azure-mgmt-appcontainers~=5.1.0" \
+      "azure-cosmos~=4.17.1" \
+      "azure-identity~=1.27.0" \
+      "azure-keyvault-secrets~=4.12.0" \
       "aiohttp~=3.14.3"
     python - <<'PY'
     from fastmcp import FastMCP
@@ -119,7 +119,7 @@ validation:
     - "ok jobs api preserved"
     - "ok foundry-mcp-aca imports"
 
-last_validated: 2026-08-05
+last_validated: 2026-11-29
 validated_by: copilot-bot
 known_issues_count: 1
 ---
