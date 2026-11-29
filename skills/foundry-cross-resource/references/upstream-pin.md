@@ -6,9 +6,9 @@ upstream:
   type: github_repo
   repo: microsoft-foundry/foundry-samples
   ref: main
-  pinned_sha: a1d8b8f19e5e552283b3e91208d44f4b72553d44
+  pinned_sha: 9ed5e7cd6c51bcbec5acfc81c4b0a75168d89643
   pinned_commit_message: |
-    Add C# observability hosted-agent sample (#390)
+    fix(samples): disable model response storage in LangGraph agents (#1201)
   license: MIT
   notes: |
     This skill depends on the Foundry APIM connection Bicep/sample docs. Validation is doc-and-source only; it does not call APIM, Foundry, or Azure.
@@ -27,7 +27,7 @@ validation:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    PINNED_SHA="${PINNED_SHA:-a1d8b8f19e5e552283b3e91208d44f4b72553d44}"
+    PINNED_SHA="${PINNED_SHA:-9ed5e7cd6c51bcbec5acfc81c4b0a75168d89643}"
     REPO_URL="https://github.com/microsoft-foundry/foundry-samples"
     REF="main"
     WORK=".upstream-pin-smoke/foundry-cross-resource"
@@ -56,7 +56,7 @@ validation:
     - "apim module contract ok"
     - "docs link check ok"
   failure_signatures: []
-last_validated: 2026-07-06
+last_validated: 2026-11-29
 validated_by: copilot-bot
 field_test_scope: github_pypi_docs
 known_issues_count: 0
