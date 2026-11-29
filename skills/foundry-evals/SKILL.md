@@ -16,7 +16,7 @@ description: >
   historical name, not a shipped skill), writing your own optimizer loop
   (foundry-agent-optimizer is a historical name; use the official workflow).
 metadata:
-  version: "1.6.1"
+  version: "1.6.2"
 ---
 
 # Foundry Agent Evaluations
