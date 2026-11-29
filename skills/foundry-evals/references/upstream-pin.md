@@ -29,7 +29,7 @@ packages:
     upstream_changelog: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/identity/azure-identity/CHANGELOG.md
   - name: openai
     source: pypi
-    version: "3.59.0"
+    version: "3.60.0"
     upstream_changelog: https://github.com/openai/openai-python/blob/main/CHANGELOG.md
 
 docs_to_revalidate:
@@ -63,7 +63,7 @@ validation:
     mkdir -p "$WORKDIR"
     python3 -m venv "$WORKDIR/.venv"
     "$WORKDIR/.venv/bin/python" -m pip install --quiet \
-      "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "openai~=3.59.0"
+      "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "openai~=3.60.0"
     "$WORKDIR/.venv/bin/python" - <<'PY'
     import json
     import os
@@ -152,7 +152,7 @@ test "$ACTUAL_SHA" = "$EXPECTED_SHA"
 mkdir -p "$WORKDIR"
 python3 -m venv "$WORKDIR/.venv"
 "$WORKDIR/.venv/bin/python" -m pip install --quiet \
-  "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "openai~=3.59.0"
+  "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "openai~=3.60.0"
 "$WORKDIR/.venv/bin/python" - <<'PY'
 import json
 import os
