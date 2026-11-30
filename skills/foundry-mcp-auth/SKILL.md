@@ -12,7 +12,7 @@ description: >
   runtime deployment (use foundry-hosted-agents), durable MCP tasks or jobs
   (use foundry-mcp-aca-jobs), web frontend sign-in, or general network provisioning.
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Foundry MCP delegated authentication
@@ -53,7 +53,9 @@ to the custom MCP.
 | Hosted -> direct MCP | Experimental native `FoundryChatClient.get_mcp_tool(project_connection_id=...)`; not a validated substitute for the Hosted/Toolbox recipe. |
 
 The pinned hosting release converts Toolbox consent during initialization,
-not arbitrary late `CONSENT_REQUIRED` tool errors. An output-converter upgrade
+not arbitrary late `CONSENT_REQUIRED` tool errors. It resolves platform caller
+headers per Toolbox operation and rebinds the MCP session when they change;
+that source behavior is not delegated-flow certification. An output-converter upgrade
 alone does not prove caller-context propagation or late exception handling.
 No speculative adapter is shipped. A user's initial
 consent after another user initialized the shared host, expiry, and revocation
@@ -108,8 +110,8 @@ PRM; `offline_access` is not a business permission required in the access token.
 The MCP is a resource server only: no token broker, OAuth proxy, DCR or callback
 service. Entra clients must be pre-registered.
 
-Keep `include_fastmcp_meta=False`: the pinned Hosted Toolbox consumer does not
-accept the private `_fastmcp` metadata key. This disables only vendor-specific metadata,
+Keep `include_fastmcp_meta=False`: the earlier validated Hosted Toolbox
+consumer did not accept the private `_fastmcp` metadata key. This disables only vendor-specific metadata,
 not authentication or authorization. After changing an already-published tool
 schema, create a fresh Toolbox version and bind the Hosted agent to that
 version to avoid stale metadata.
@@ -204,8 +206,8 @@ user headers into the tool configuration. `create_bindings` is a **cloud
 write**, not a local test: only call it after Gate B and verify the connection
 auth type separately. It reads without credentials and rejects target mismatch.
 
-For Hosted, deploy the Responses 2.0.0 runtime and set a versioned
-`TOOLBOX_ENDPOINT`. Use `FoundryToolbox` itself; do not copy its private auth
+For Hosted, deploy Responses protocol 2.0.0 (Agent Server Responses 2.4
+package) and set a versioned `TOOLBOX_ENDPOINT`. Use `FoundryToolbox` itself; do not copy its private auth
 transport. The runtime credential grants platform access only, while the
 platform resolves the downstream user using the trusted call context.
 Constructing the wrapper locally or supplying a fabricated header is not
@@ -261,16 +263,20 @@ python3 -m venv .scratch/mcp-auth-hosted
 .scratch/mcp-auth-hosted/bin/pip install ./skills/foundry-mcp-auth/templates/hosted
 ```
 
-Server: FastMCP 2.14 / MCP 1.29 / PyJWT 2.10. Management: Projects SDK 2.6.
+Server: FastMCP 2.14 / MCP 1.29 / PyJWT 2.10; FastMCP 2.14 requires MCP <2,
+so this environment stays on MCP 1.x independently of Hosted.
+Management: Projects SDK 2.11 / azure-mgmt-resource 26. Pass
+`azure.mgmt.resource.resources.ResourceManagementClient` (26.x has no
+top-level client import; `api_version` is keyword-only).
 The server azd template uses `language: docker` and native `docker.remoteBuild`
 so the approved registry builds the image without a local Docker daemon.
 Image builds are cloud operations and still require Gate B.
-Hosted uses core 1.16 / OpenAI provider 1.14 with the catalog's hosting
-`1.0.0b260730`, Foundry provider 1.10.4 and Projects SDK 2.3, respecting its
-`<2.4` requirement. OpenAI provider 1.10 lacks the `_feature_usage` import
-required by the Foundry provider despite satisfying its declared lower bound.
-Honor the provider's SDK upper bound and validate each isolated cohort before
-changing pins; an all-package upgrade is not a compatibility strategy.
+Hosted uses core 1.26 / OpenAI provider 1.18.2 / Foundry provider 1.16.2 with
+hosting `1.0.0b261112`, Agent Server core 2.3 / Responses 2.4 / Invocations 1.3,
+Projects SDK 2.11 and MCP 2.3: that hosting release requires MCP `>=2.2,<3`
+and core `>=1.25`. Honor each provider's declared bounds and validate each
+isolated cohort before changing pins; an all-package upgrade is not a
+compatibility strategy.
 Keep jobs' FastMCP 4 / MCP 2 environment unchanged.
 
 Run local tests with no Azure credentials or endpoints. These checks are

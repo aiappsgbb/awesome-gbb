@@ -159,12 +159,43 @@ class ManagementTests(unittest.TestCase):
     def test_connection_replacement_requires_matching_target(self):
         from references.python.provision_connection import provision_connection
         arm = SimpleNamespace(resources=SimpleNamespace(
-            get_by_id=lambda *args: SimpleNamespace(properties={"authType": "OAuth2", "target": "https://other.example.com/mcp"}),
+            get_by_id=lambda *args, **kwargs: SimpleNamespace(properties={"authType": "OAuth2", "target": "https://other.example.com/mcp"}),
         ))
         with self.assertRaises(ValueError):
             provision_connection(arm, "/subscriptions/example/resourceGroups/example/providers/Microsoft.CognitiveServices/accounts/a/projects/p/connections/c",
                                  {"authType": "OAuth2", "target": "https://mcp.example.com/mcp"},
                                  approved=True, replace_existing=True)
+
+    def test_connection_create_matches_mgmt_resource_26_keyword_only_api_version(self):
+        import inspect
+        from azure.core.exceptions import ResourceNotFoundError
+        from azure.mgmt.resource.resources import ResourceManagementClient
+        from azure.mgmt.resource.resources.operations import ResourcesOperations
+        from references.python.provision_connection import API_VERSION, provision_connection
+        self.assertTrue(callable(ResourceManagementClient))
+        for name in ("get_by_id", "begin_create_or_update_by_id"):
+            parameter = inspect.signature(getattr(ResourcesOperations, name)).parameters["api_version"]
+            self.assertEqual(parameter.kind, inspect.Parameter.KEYWORD_ONLY)
+        target = "https://mcp.example.com/mcp"
+        calls = []
+
+        class Resources:
+            def get_by_id(self, resource_id, *, api_version):
+                calls.append(("get", api_version))
+                if len(calls) == 1:
+                    raise ResourceNotFoundError("absent")
+                return SimpleNamespace(id=resource_id, properties={"authType": "OAuth2", "target": target})
+
+            def begin_create_or_update_by_id(self, resource_id, parameters, *, api_version):
+                calls.append(("put", api_version, parameters.properties["target"]))
+                return SimpleNamespace(result=lambda: None)
+
+        resource_id = ("/subscriptions/example/resourceGroups/example/providers/"
+                       "Microsoft.CognitiveServices/accounts/a/projects/p/connections/c")
+        result = provision_connection(SimpleNamespace(resources=Resources()), resource_id,
+                                      {"authType": "OAuth2", "target": target}, approved=True)
+        self.assertEqual(result["target"], target)
+        self.assertEqual(calls, [("get", API_VERSION), ("put", API_VERSION, target), ("get", API_VERSION)])
 
     def test_definitions_reference_connection_without_bearer_or_user_headers(self):
         prompt, toolbox = build_definitions("demo-model", "https://mcp.example.com/mcp", "connection-id")

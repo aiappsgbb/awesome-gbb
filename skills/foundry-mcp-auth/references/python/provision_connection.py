@@ -2,6 +2,8 @@
 
 Source of truth for `../../SKILL.md § Connection setup`.
 Caller supplies an isolated user credential and owns any secret lifecycle.
+Pass `azure.mgmt.resource.resources.ResourceManagementClient`: azure-mgmt-resource
+26 removed the top-level client import and made `api_version` keyword-only.
 Never log the properties dictionary or enable HTTP body logging.
 """
 
@@ -82,7 +84,7 @@ def provision_connection(
     ):
         raise ValueError("Use the exact project connection ARM resource ID")
     try:
-        existing = arm_client.resources.get_by_id(resource_id, API_VERSION)
+        existing = arm_client.resources.get_by_id(resource_id, api_version=API_VERSION)
     except ResourceNotFoundError:
         existing = None
     if existing is not None:
@@ -91,9 +93,9 @@ def provision_connection(
         if existing.properties.get("authType") != auth_type or existing.properties.get("target") != properties.get("target"):
             raise ValueError("Refusing to replace a different connection target/authentication type")
     arm_client.resources.begin_create_or_update_by_id(
-        resource_id, API_VERSION, GenericResource(properties=properties),
+        resource_id, parameters=GenericResource(properties=properties), api_version=API_VERSION,
     ).result()
-    result = arm_client.resources.get_by_id(resource_id, API_VERSION)
+    result = arm_client.resources.get_by_id(resource_id, api_version=API_VERSION)
     if result.properties.get("authType") != auth_type or result.properties.get("target") != properties["target"]:
         raise RuntimeError("Connection readback differs from the requested contract")
     return {
