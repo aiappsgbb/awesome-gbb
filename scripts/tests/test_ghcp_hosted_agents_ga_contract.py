@@ -41,7 +41,7 @@ class GhcpHostedAgentsGaContractTests(unittest.TestCase):
 
     def test_skill_version_and_legacy_deploy_contract(self) -> None:
         frontmatter = yaml.safe_load(self.skill.split("---")[1])
-        self.assertEqual(frontmatter["metadata"]["version"], "4.0.1")
+        self.assertEqual(frontmatter["metadata"]["version"], "4.0.2")
         self.assertLessEqual(len(frontmatter["description"]), 1024)
         for stale in (
             "## agent.yaml",
@@ -428,10 +428,10 @@ class GhcpHostedAgentsGaContractTests(unittest.TestCase):
 
     def test_pin_audit_trail_is_current_dated(self) -> None:
         frontmatter = yaml.safe_load(self.pin.split("---")[1])
-        # SDK 2.0.3 pin refresh on 2026-11-29 (validate-pins CI); the SDK 2.0
+        # SDK 2.0.4 pin refresh on 2026-11-30 (validate-pins CI); the SDK 2.0
         # live validation (2026-11-20) and the 2026-08-05 RBAC correction stay
         # in the audit trail as prior validations.
-        self.assertEqual(str(frontmatter["last_validated"]), "2026-11-29")
+        self.assertEqual(str(frontmatter["last_validated"]), "2026-11-30")
         self.assertEqual(frontmatter["validated_by"], "copilot-bot")
         self.assertIn("`2026-11-20`", self.pin)
         self.assertIn("`2026-08-05`", self.pin)
