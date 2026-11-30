@@ -29,7 +29,7 @@ packages:
       SEP-2663 Tasks adapter package.
   - name: mcp
     source: pypi
-    version: "2.1.1"
+    version: "2.3.0"
     upstream_changelog: https://pypi.org/project/mcp/#history
     hold_below: "3.0.0"
     hold_reason: KI-001
@@ -37,37 +37,37 @@ packages:
       MCP protocol package used by FastMCP and the Tasks compatibility path.
   - name: azure-cosmos
     source: pypi
-    version: "4.16.4"
+    version: "4.17.1"
     upstream_changelog: https://pypi.org/project/azure-cosmos/#history
     notes: |
       Async Cosmos DB SDK used by the durable control store.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       Managed identity auth for the app, worker, and callback delivery path.
   - name: azure-keyvault-secrets
     source: pypi
-    version: "4.11.2"
+    version: "4.12.0"
     upstream_changelog: https://pypi.org/project/azure-keyvault-secrets/#history
     notes: |
       Optional callback secret retrieval when the policy uses key_vault auth.
   - name: azure-mgmt-appcontainers
     source: pypi
-    version: "5.0.0"
+    version: "5.1.0"
     upstream_changelog: https://pypi.org/project/azure-mgmt-appcontainers/#history
     notes: |
       ACA management SDK for job start/read/stop and deployment verification.
   - name: azure-monitor-opentelemetry
     source: pypi
-    version: "1.8.9"
+    version: "1.8.12"
     upstream_changelog: https://pypi.org/project/azure-monitor-opentelemetry/#history
     notes: |
       OpenTelemetry bridge for safe observability.
   - name: azure-storage-blob
     source: pypi
-    version: "12.30.1"
+    version: "12.31.1"
     upstream_changelog: https://pypi.org/project/azure-storage-blob/#history
     notes: |
       Durable result and callback blob storage.
@@ -93,6 +93,8 @@ packages:
     source: pypi
     version: "2.3.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
+    hold_below: "2.4.0"
+    hold_reason: KI-002
     notes: |
       Prompt Agent and MCPTool authorization surface used by the live fixture.
       Keep this direct pin below 2.4 to stay coherent with the hosted-agent
@@ -128,10 +130,15 @@ docs_to_revalidate:
 
 known_issues:
   - id: KI-001
-    description: FastMCP's claimed-result serializer shim and Tasks adapter remain an upstream compatibility boundary. Keep the adapter seam in the skill until the public Tasks result-claim API is revalidated end to end.
-    upstream_url: https://github.com/PrefectHQ/fastmcp/issues/2754
+    description: FastMCP's claimed-result serializer shim and Tasks adapter remain an upstream compatibility boundary. Keep the adapter seam in the skill until the public Tasks result-claim API is revalidated end to end. Tracked by PrefectHQ/fastmcp#6816 (accept tasks without an embedded worker; open as of 2026-11-30). The earlier link, #2754, only removed the deprecated tool_serializer parameter (closed 2026-10-20), which this skill does not use, so its closure does not release this seam.
+    upstream_url: https://github.com/PrefectHQ/fastmcp/issues/6816
     status: open
     workaround_location: SKILL.md § Standards-first MCP Tasks path
+  - id: KI-002
+    description: The fixture's azure-ai-projects pin follows the hosted-agent dependency train. agent-framework-foundry used by foundry-hosted-agents requires azure-ai-projects>=2.2,<2.4 (that skill's KI-009), so this pin is held below 2.4.0. Release this hold together with foundry-hosted-agents KI-009 when the MAF family moves to a train that allows newer Projects releases.
+    upstream_url: https://pypi.org/project/agent-framework-foundry/
+    status: open
+    workaround_location: references/upstream-pin.md § packages (azure-ai-projects hold_below)
 
 validation:
   requires: [pypi]
@@ -147,7 +154,7 @@ validation:
     python -m venv .venv
     . .venv/bin/activate
     export PYTHONPATH="$REPO_ROOT/skills/foundry-mcp-aca-jobs/references/python${PYTHONPATH:+:$PYTHONPATH}"
-    pip install --quiet       "fastmcp~=4.0.1"       "fastmcp-tasks~=4.0.1"       "mcp~=2.1.1"       "azure-cosmos[aio]~=4.16.4"       "azure-identity~=1.25.3"       "azure-keyvault-secrets~=4.11.2"       "azure-mgmt-appcontainers~=5.0.0"       "azure-monitor-opentelemetry~=1.8.9"       "azure-storage-blob[aio]~=12.30.1"       "httpx~=0.28.1"       "pydantic~=2.13.5"       "uvicorn~=0.52.4"       "azure-ai-projects~=2.3.0"
+    pip install --quiet       "fastmcp~=4.0.1"       "fastmcp-tasks~=4.0.1"       "mcp~=2.3.0"       "azure-cosmos[aio]~=4.17.1"       "azure-identity~=1.27.0"       "azure-keyvault-secrets~=4.12.0"       "azure-mgmt-appcontainers~=5.1.0"       "azure-monitor-opentelemetry~=1.8.12"       "azure-storage-blob[aio]~=12.31.1"       "httpx~=0.28.1"       "pydantic~=2.13.5"       "uvicorn~=0.52.4"       "azure-ai-projects~=2.3.0"
     python - <<'PY'
     import inspect
     from azure.mgmt.appcontainers.operations import JobsOperations, JobsExecutionsOperations
@@ -209,9 +216,9 @@ validation:
     - "ok azure ai projects prompt mcp authorization surface"
     - "ok foundry-mcp-aca-jobs imports"
 
-last_validated: 2026-09-03
+last_validated: 2026-11-30
 validated_by: copilot-bot
-known_issues_count: 1
+known_issues_count: 2
 ---
 
 # Upstream pin — `foundry-mcp-aca-jobs` skill
@@ -225,17 +232,17 @@ Foundry MCP pattern. It intentionally avoids live Azure validation.
 |---|---|---|---|
 | `fastmcp` | PyPI | **4.0.1** | Canonical FastMCP runtime |
 | `fastmcp-tasks` | PyPI | **4.0.1** | SEP-2663 Tasks adapter |
-| `mcp` | PyPI | **2.1.1** | MCP protocol package |
-| `azure-cosmos[aio]` | PyPI | **4.16.4** | Async control-store SDK |
-| `azure-identity` | PyPI | **1.25.3** | Managed identity auth |
-| `azure-keyvault-secrets` | PyPI | **4.11.2** | Optional callback secret path |
-| `azure-mgmt-appcontainers` | PyPI | **5.0.0** | ACA Job control-plane SDK |
-| `azure-monitor-opentelemetry` | PyPI | **1.8.9** | Safe telemetry bridge |
-| `azure-storage-blob[aio]` | PyPI | **12.30.1** | Result/callback blob storage |
+| `mcp` | PyPI | **2.3.0** | MCP protocol package |
+| `azure-cosmos[aio]` | PyPI | **4.17.1** | Async control-store SDK |
+| `azure-identity` | PyPI | **1.27.0** | Managed identity auth |
+| `azure-keyvault-secrets` | PyPI | **4.12.0** | Optional callback secret path |
+| `azure-mgmt-appcontainers` | PyPI | **5.1.0** | ACA Job control-plane SDK |
+| `azure-monitor-opentelemetry` | PyPI | **1.8.12** | Safe telemetry bridge |
+| `azure-storage-blob[aio]` | PyPI | **12.31.1** | Result/callback blob storage |
 | `httpx` | PyPI | **0.28.1** | Callback transport |
 | `pydantic` | PyPI | **2.13.5** | Control-record models |
 | `uvicorn` | PyPI | **0.52.4** | Local server runner |
-| `azure-ai-projects` | PyPI | **2.3.0** | Prompt Agent and MCPTool `authorization`; held below 2.4 for the hosted dependency train |
+| `azure-ai-projects` | PyPI | **2.3.0** | Prompt Agent and MCPTool `authorization`; held below 2.4 for the hosted dependency train (KI-002) |
 
 ## Verification checklist
 
@@ -259,3 +266,19 @@ tenant, subscription, resource, or evidence identifiers.
 FastMCP's claimed-result serializer shim and Tasks adapter are still an upstream
 compatibility boundary. Keep the adapter seam in the skill until the public
 Tasks result-claim API is revalidated end to end.
+
+Upstream tracking moved on 2026-11-30 from PrefectHQ/fastmcp#2754 to #6816
+("Tasks: let a server accept tasks without running an embedded worker"). #2754
+only removed the deprecated `tool_serializer` parameter (closed 2026-10-20). This
+skill never used that parameter, so its closure does not release the seam: the
+validation still requires `TasksExtension.lifespan` to own `docket_lifespan` and
+the ACA adapter not to.
+
+### KI-002 — azure-ai-projects held with the hosted-agent train
+
+`agent-framework-foundry`, used by `foundry-hosted-agents`, requires
+`azure-ai-projects>=2.2,<2.4` (that skill's KI-009). This skill's fixture pin follows
+the same train, so it declares `hold_below: "2.4.0"` and freshness detection does
+not propose 2.4+ while KI-002 is open. Release it together with the
+hosted-agents KI-009 when the MAF family moves to a train that allows newer
+Projects releases.

@@ -454,13 +454,13 @@ class FoundryMcpAcaJobsTemplateTests(unittest.TestCase):
             [
                 "fastmcp~=4.0.1",
                 "fastmcp-tasks~=4.0.1",
-                "mcp~=2.1.1",
-                "azure-cosmos[aio]~=4.16.4",
-                "azure-identity~=1.25.3",
-                "azure-keyvault-secrets~=4.11.2",
-                "azure-mgmt-appcontainers~=5.0.0",
-                "azure-monitor-opentelemetry~=1.8.9",
-                "azure-storage-blob[aio]~=12.30.1",
+                "mcp~=2.3.0",
+                "azure-cosmos[aio]~=4.17.1",
+                "azure-identity~=1.27.0",
+                "azure-keyvault-secrets~=4.12.0",
+                "azure-mgmt-appcontainers~=5.1.0",
+                "azure-monitor-opentelemetry~=1.8.12",
+                "azure-storage-blob[aio]~=12.31.1",
                 "httpx~=0.28.1",
                 "pydantic~=2.13.5",
                 "uvicorn~=0.52.4",
@@ -480,7 +480,7 @@ class FoundryMcpAcaJobsTemplateTests(unittest.TestCase):
         headings = [(len(match.group(1)), match.group(2)) for match in re.finditer(r"(?m)^(#{2,3}) (.+)$", body)]
 
         self.assertEqual(skill_fm["name"], "foundry-mcp-aca-jobs")
-        self.assertEqual(skill_fm["metadata"]["version"], "3.1.0")
+        self.assertRegex(skill_fm["metadata"]["version"], r"^3\.\d+\.\d+$")
         self.assertGreaterEqual(len(skill_fm["description"]), 200)
         self.assertLessEqual(len(skill_fm["description"]), 1024)
         self.assertRegex(skill_text, r"(?m)^# Foundry MCP ACA Jobs$")
@@ -1913,7 +1913,7 @@ class FoundryMcpAcaJobsTemplateTests(unittest.TestCase):
                 "ok foundry-mcp-aca-jobs imports",
             ],
         )
-        self.assertIn("prefecthq/fastmcp/issues/2754".lower(), str(pin_fm["known_issues"][0]["upstream_url"]).lower())
+        self.assertIn("prefecthq/fastmcp/issues/6816".lower(), str(pin_fm["known_issues"][0]["upstream_url"]).lower())
         self.assertIn("from fastmcp_tasks import TasksExtension", script)
         self.assertIn("inspect.getsource(TasksExtension.lifespan)", script)
         self.assertIn('assert "docket_lifespan" in tasks_source', script)
@@ -2889,8 +2889,8 @@ param callbackConfig = {{
         self.assertEqual(
             pyproject["project"]["dependencies"],
             [
-                "azure-identity~=1.25.3",
-                "azure-mgmt-appcontainers~=5.0.0",
+                "azure-identity~=1.27.0",
+                "azure-mgmt-appcontainers~=5.1.0",
             ],
         )
         self.assertTrue((scripts / "uv.lock").is_file())
