@@ -271,5 +271,60 @@ class DetectPkgDriftHoldTest(unittest.TestCase):
         self.assertEqual(len(signals), 1, "hold without an open KI must fire normally")
 
 
+class PinnedVersionSuggestionTest(unittest.TestCase):
+    """The issue body must only suggest PINNED_VERSION for the package the
+    validation script actually binds to it (ghcp-hosted-agents regression)."""
+
+    SCRIPT = (
+        'pip install --quiet \\\n'
+        '  "microsoft-copilot-sdk~=2.0.3" \\\n'
+        '  "azure-ai-agentserver-invocations~=${PINNED_VERSION:-1.3.0}" \\\n'
+        '  "azure-identity~=1.27.0"\n'
+    )
+
+    def setUp(self) -> None:
+        self._orig_requests = CF.requests
+
+    def tearDown(self) -> None:
+        CF.requests = self._orig_requests
+
+    def _body(self, name: str, pinned: str, latest: str, script: str) -> str:
+        CF.requests = _FakeRequests(latest)
+        pin = _make_pin(name, pinned)
+        pin.fm["validation"] = {"script": script}
+        signals = CF.detect_pkg_drift(pin)
+        self.assertEqual(len(signals), 1)
+        return signals[0].body
+
+    def test_bound_package_gets_pinned_version(self) -> None:
+        body = self._body("azure-ai-agentserver-invocations", "1.3.0", "1.4.0", self.SCRIPT)
+        self.assertIn("`PINNED_VERSION=1.4.0`", body)
+
+    def test_other_package_gets_literal_specifier_and_warning(self) -> None:
+        body = self._body("microsoft-copilot-sdk", "2.0.3", "2.0.4", self.SCRIPT)
+        self.assertNotIn("PINNED_VERSION=2.0.4", body)
+        self.assertIn("literal `microsoft-copilot-sdk` specifier", body)
+        self.assertIn("`~=2.0.4`", body)
+        self.assertIn("caps `azure-ai-agentserver-invocations`", body)
+
+    def test_package_absent_from_script(self) -> None:
+        body = self._body("azure-ai-projects", "2.10.0", "2.11.0", self.SCRIPT)
+        self.assertNotIn("PINNED_VERSION=2.11.0", body)
+        self.assertIn("does not install `azure-ai-projects`", body)
+
+    def test_assignment_style_binding_and_name_normalization(self) -> None:
+        script = (
+            'PINNED_VERSION="${PINNED_VERSION:-6.0.3}"\n'
+            'python -m pip install --quiet "PyYAML~=${PINNED_VERSION}"\n'
+        )
+        self.assertEqual(CF.pinned_version_package(script), "pyyaml")
+
+    def test_ambiguous_binding_is_not_suggested(self) -> None:
+        script = '"a-pkg~=${PINNED_VERSION}" "azure-b~=${PINNED_VERSION}"'
+        self.assertIsNone(CF.pinned_version_package(script))
+        body = self._body("azure-b", "1.0.0", "1.1.0", script)
+        self.assertNotIn("PINNED_VERSION=1.1.0", body)
+
+
 if __name__ == "__main__":
     unittest.main()

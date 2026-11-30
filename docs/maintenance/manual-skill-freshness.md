@@ -118,6 +118,13 @@ when a compatible-release install would already accept it. Prerelease
 suffixes remain significant, and compound/range/wildcard specifications are
 not treated as identical fixed releases.
 
+Package-drift issue bodies suggest `PINNED_VERSION=<latest>` only when the
+skill's `validation.script` binds `PINNED_VERSION` to that same package. If
+the variable caps a different package, the body asks for the literal
+specifier of the drifting package to be bumped instead and warns not to set
+`PINNED_VERSION`; if the script does not install the package at all, it says
+so rather than inventing a re-validation command.
+
 For an older issue reporting only `~=1.25.3` to `1.25.3`, confirm there are
 no other signals before closing it as a false positive. In a consolidated
 issue, an independent upstream lookup failure or real version change remains
