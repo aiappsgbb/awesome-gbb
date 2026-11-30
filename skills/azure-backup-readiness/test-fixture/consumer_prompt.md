@@ -28,10 +28,10 @@ az account show --output table || echo "(az cache not inherited)"
 ### Step 1 — Install SDKs + run probe
 
 ```bash
-pip install -q "azure-mgmt-recoveryservices~=3.0.0" \
-                "azure-mgmt-recoveryservicesbackup~=9.1.0" \
-                "azure-mgmt-dataprotection~=2.0.1" \
-                "azure-identity~=1.19.0"
+pip install -q "azure-mgmt-recoveryservices~=4.3.0" \
+                "azure-mgmt-recoveryservicesbackup~=11.2.0" \
+                "azure-mgmt-dataprotection~=2.2.0" \
+                "azure-identity~=1.27.0"
 mkdir -p out/abr-smoke
 AZURE_BACKUP_READINESS_OUT=out/abr-smoke \
   python skills/azure-backup-readiness/references/python/__main__.py \
