@@ -1,4 +1,4 @@
-"""Canonical SDK 2.4 classifier fixture; called by the Copilot consumer."""
+"""Canonical SDK 2.11 classifier fixture; called by the Copilot consumer."""
 
 import os
 from pathlib import Path
