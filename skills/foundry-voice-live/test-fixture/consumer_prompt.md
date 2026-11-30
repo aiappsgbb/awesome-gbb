@@ -94,8 +94,8 @@ binaries like `azd` / `func` / `kubectl`).
 
 ```bash
 python3 -m pip install --quiet \
-  "azure-ai-voicelive[aiohttp]~=1.3.0" \
-  "azure-identity~=1.25.3"
+  "azure-ai-voicelive[aiohttp]~=1.3.1" \
+  "azure-identity~=1.27.0"
 ```
 
 The `[aiohttp]` extra is REQUIRED for the async `connect()` path — without

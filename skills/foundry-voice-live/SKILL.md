@@ -17,7 +17,7 @@ description: >
   ingestion (use foundry-observability), authoring an MCP server (use
   foundry-mcp-aca or ui-widget-developer).
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
 ---
 
 # Foundry Voice Live
@@ -151,7 +151,7 @@ async def connect_agent(*, settings, token_provider, agent_token_provider):
 1. **`websocket_base_url`** — the headline change; redirects the WSS
    connection to `/voice-live` on `services.ai.azure.com`.
 2. **`api_version`** — Realtime is still on `2025-04-01-preview`
-   (the `openai 2.x` SDK emits `/openai/realtime`; when it adopts the
+   (the `openai` 2.x/3.x SDK emits `/openai/realtime`; when it adopts the
    GA `/openai/v1/realtime` URL this difference collapses). Voice Live
    is GA — the latest stable version is `2026-04-10` (was `2025-10-01`
    pre-//build 2026).
@@ -161,7 +161,7 @@ async def connect_agent(*, settings, token_provider, agent_token_provider):
 
 ### Rung 4 — native `azure-ai-voicelive` SDK
 
-The validated native stack is `azure-ai-voicelive[aiohttp]~=1.3.0`.
+The validated native stack is `azure-ai-voicelive[aiohttp]~=1.3.1`.
 SDK 1.3 defaults `connect()` to `2026-07-15`; this skill deliberately
 passes `api_version="2026-04-10"` to preserve the live-proven GA
 contract; do not remove until a separate `2026-07-15` migration is
@@ -243,7 +243,7 @@ endpoint = os.environ["AZURE_AI_ENDPOINT"].replace(
 # Or set AZURE_VOICELIVE_ENDPOINT directly to the services.ai host.
 ```
 
-> **Install:** `pip install "azure-ai-voicelive[aiohttp]~=1.3.0"`.
+> **Install:** `pip install "azure-ai-voicelive[aiohttp]~=1.3.1"`.
 > The `[aiohttp]` extra is **required** for the async `connect`
 > path — without it the import raises `ImportError: aiohttp is
 > required for azure-ai-voicelive`.
@@ -790,7 +790,7 @@ async def handle_event(event):
 ```
 
 > The dual event names (`response.audio.*` / `response.output_audio.*`)
-> are an SDK preview→GA migration shim. `openai ≥ 2.x` emits only the
+> are an SDK preview→GA migration shim. `openai ≥ 2.x` (including 3.x) emits only the
 > GA names; the legacy names stay as a zero-cost safety net.
 
 ### Backend-owned greeting (without polluting transcript history)
@@ -854,11 +854,11 @@ uv run app.py                           # http://localhost:7860
 [project]
 requires-python = ">=3.13"
 dependencies = [
-    "openai~=2.53.0",
-    "azure-identity~=1.25.3",
+    "openai~=3.60.0",
+    "azure-identity~=1.27.0",
     "fastrtc~=0.0.34",
     "gradio~=5.50.0",
-    "azure-ai-voicelive[aiohttp]~=1.3.0",
+    "azure-ai-voicelive[aiohttp]~=1.3.1",
     "av>=16.0.0,<17.0.0",
     "pydantic-settings>=2.10.1",
     "aiohttp>=3.12.15",
@@ -890,7 +890,7 @@ together until the upstream FastRTC issue lifts the upper bound.
 | `"Model … is not supported in this region"` | Region doesn't serve that managed model | Check the [Voice Live region/model matrix](https://learn.microsoft.com/azure/ai-services/speech-service/voice-live#supported-models-and-regions) |
 | User gets cut off mid-sentence in a non-English call | English-tuned `azure_semantic_vad` ends the turn early on a hesitation/pause | Use the multilingual VAD + multilingual end-of-utterance model; raise `silence_duration_ms` to the locale's pausing (see §3) |
 | A tool/KB turn takes several seconds | The **agentic KB planner** (query decomposition / multi-hop reasoning LLM) can dominate — not necessarily the store | Measure the retrieval legs (planner vs search/store vs model vs TTS) separately first. For single-intent lookups, query the index **directly** (semantic search, no planner); reserve the agentic planner for genuine multi-hop |
-| `ImportError: aiohttp is required for azure-ai-voicelive` | Missing `[aiohttp]` extra | `pip install "azure-ai-voicelive[aiohttp]~=1.3.0"` (async path requires it) |
+| `ImportError: aiohttp is required for azure-ai-voicelive` | Missing `[aiohttp]` extra | `pip install "azure-ai-voicelive[aiohttp]~=1.3.1"` (async path requires it) |
 | `mcp_approval_request` item mid-turn but no approval reply | `require_approval` set on `MCPServer` | Create an `mcp_approval_response` conversation item; see §12.2 |
 
 ---

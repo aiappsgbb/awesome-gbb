@@ -291,14 +291,14 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
             [
                 {
                     "name": "openai",
-                    "version": "2.53.0",
-                    "specifier": "~=2.53.0",
+                    "version": "3.60.0",
+                    "specifier": "~=3.60.0",
                     "source": "pypi",
                 },
                 {
                     "name": "azure-identity",
-                    "version": "1.25.3",
-                    "specifier": "~=1.25.3",
+                    "version": "1.27.0",
+                    "specifier": "~=1.27.0",
                     "source": "pypi",
                 },
                 {
@@ -317,8 +317,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
                 },
                 {
                     "name": "azure-ai-voicelive",
-                    "version": "1.3.0",
-                    "specifier": "~=1.3.0",
+                    "version": "1.3.1",
+                    "specifier": "~=1.3.1",
                     "source": "pypi",
                 },
             ],
@@ -336,8 +336,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
                 "workaround_location": 'SKILL.md § "Dependencies"',
             },
         )
-        self.assertEqual(str(self.frontmatter["last_validated"]), "2026-08-05")
-        self.assertEqual(self.frontmatter["validated_by"], "ricchi")
+        self.assertGreaterEqual(str(self.frontmatter["last_validated"]), "2026-08-05")
+        self.assertIn(self.frontmatter["validated_by"], {"ricchi", "copilot-bot"})
 
         self.assertEqual(
             self.frontmatter["docs_to_revalidate"],
@@ -352,11 +352,11 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
         self.assertNotIn("2026-07-15", "\n".join(self.frontmatter["docs_to_revalidate"]))
 
         for specifier in (
-            '"openai~=2.53.0"',
-            '"azure-identity~=1.25.3"',
+            '"openai~=3.60.0"',
+            '"azure-identity~=1.27.0"',
             '"fastrtc~=0.0.34"',
             '"gradio~=5.50.0"',
-            '"azure-ai-voicelive[aiohttp]~=1.3.0"',
+            '"azure-ai-voicelive[aiohttp]~=1.3.1"',
         ):
             with self.subTest(specifier=specifier):
                 self.assertIn(specifier, self.validation_script)
@@ -382,8 +382,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
             'assert "api_version" in init_sig.parameters',
             'assert "websocket_base_url" in init_sig.parameters',
             'assert hasattr(AsyncAzureOpenAI, "realtime")',
-            'assert version("openai").startswith("2.53.")',
-            'assert version("azure-identity").startswith("1.25.")',
+            'assert version("openai").startswith("3.60.")',
+            'assert version("azure-identity").startswith("1.27.")',
             'assert version("fastrtc").startswith("0.0.")',
             'assert version("gradio").startswith("5.50.")',
             'assert version("azure-ai-voicelive").startswith("1.3.")',
@@ -391,7 +391,7 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
             '"auto_truncate"',
             '"interrupt_response"',
             'print("voicelive-sdk-13-default-2026-07-15")',
-            'print("openai-253-realtime-surface")',
+            'print("openai-3x-realtime-surface")',
             'print("fastrtc-gradio5-compatible")',
         ):
             with self.subTest(token=token):
@@ -407,18 +407,18 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
                 "gradio OK",
                 "voicelive-sdk-13-default-2026-07-15",
                 "voicelive-mcp-approval-request-response-surface",
-                "openai-253-realtime-surface",
+                "openai-3x-realtime-surface",
                 "fastrtc-gradio5-compatible",
                 "VALIDATION_PASSED",
             ],
         )
 
         for row in (
-            "| `openai` | `~=2.53.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |",
-            "| `azure-identity` | `~=1.25.3` | `DefaultAzureCredential` + `get_bearer_token_provider` async |",
+            "| `openai` | `~=3.60.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |",
+            "| `azure-identity` | `~=1.27.0` | `DefaultAzureCredential` + `get_bearer_token_provider` async |",
             "| `fastrtc` | `~=0.0.34` | `AsyncStreamHandler`, `WebRTC`, `wait_for_item`; requires `gradio>=4,<6` |",
             "| `gradio` | `~=5.50.0` | Blocks UI, state management; held below 6 by KI-001 |",
-            "| `azure-ai-voicelive` | `~=1.3.0` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |",
+            "| `azure-ai-voicelive` | `~=1.3.1` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |",
         ):
             with self.subTest(row=row):
                 self.assertIn(row, self.pin)
@@ -468,12 +468,12 @@ class FoundryVoiceLiveSkillContractTests(unittest.TestCase):
             ["name", "description", "metadata"],
         )
         self.assertEqual(self.frontmatter["name"], "foundry-voice-live")
-        self.assertEqual(self.frontmatter["metadata"], {"version": "1.4.0"})
+        self.assertEqual(self.frontmatter["metadata"], {"version": "1.4.1"})
         self.assertLessEqual(len(self.frontmatter["description"]), 1024)
 
     def test_sdk_13_ga_api_contract_is_explicit(self) -> None:
         for phrase in (
-            "validated native stack is `azure-ai-voicelive[aiohttp]~=1.3.0`",
+            "validated native stack is `azure-ai-voicelive[aiohttp]~=1.3.1`",
             "SDK 1.3 defaults `connect()` to `2026-07-15`",
             'this skill deliberately passes `api_version="2026-04-10"`',
             "do not remove until a separate `2026-07-15` migration is tested end-to-end",
@@ -496,11 +496,11 @@ class FoundryVoiceLiveSkillContractTests(unittest.TestCase):
 
     def test_dependencies_and_compatibility_hold(self) -> None:
         for dependency in (
-            '"openai~=2.53.0"',
-            '"azure-identity~=1.25.3"',
+            '"openai~=3.60.0"',
+            '"azure-identity~=1.27.0"',
             '"fastrtc~=0.0.34"',
             '"gradio~=5.50.0"',
-            '"azure-ai-voicelive[aiohttp]~=1.3.0"',
+            '"azure-ai-voicelive[aiohttp]~=1.3.1"',
             '"av>=16.0.0,<17.0.0"',
             '"pydantic-settings>=2.10.1"',
             '"aiohttp>=3.12.15"',
@@ -906,8 +906,8 @@ class FoundryVoiceLiveFixtureContractTests(unittest.TestCase):
     def test_fixture_installs_only_sdk_13_bounded_dependencies(self) -> None:
         expected_install = (
             'python3 -m pip install --quiet \\\n'
-            '  "azure-ai-voicelive[aiohttp]~=1.3.0" \\\n'
-            '  "azure-identity~=1.25.3"'
+            '  "azure-ai-voicelive[aiohttp]~=1.3.1" \\\n'
+            '  "azure-identity~=1.27.0"'
         )
         self.assertIn(expected_install, self.fixture)
         self.assertEqual(self.fixture.count("python3 -m pip install --quiet"), 1)

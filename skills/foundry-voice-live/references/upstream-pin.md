@@ -9,12 +9,12 @@ upstream:
   pinned_sha: "ad612a644a60b041c37a3c98407e48f51a9e43cb"
 packages:
   - name: openai
-    version: "2.53.0"
-    specifier: "~=2.53.0"
+    version: "3.60.0"
+    specifier: "~=3.60.0"
     source: pypi
   - name: azure-identity
-    version: "1.25.3"
-    specifier: "~=1.25.3"
+    version: "1.27.0"
+    specifier: "~=1.27.0"
     source: pypi
   - name: fastrtc
     version: "0.0.34"
@@ -27,8 +27,8 @@ packages:
     hold_below: "6.0.0"
     hold_reason: KI-001
   - name: azure-ai-voicelive
-    version: "1.3.0"
-    specifier: "~=1.3.0"
+    version: "1.3.1"
+    specifier: "~=1.3.1"
     source: pypi
 known_issues:
   - id: KI-001
@@ -60,11 +60,11 @@ validation:
 
     echo "=== Installing packages ==="
     pip install --quiet \
-      "openai~=2.53.0" \
-      "azure-identity~=1.25.3" \
+      "openai~=3.60.0" \
+      "azure-identity~=1.27.0" \
       "fastrtc~=0.0.34" \
       "gradio~=5.50.0" \
-      "azure-ai-voicelive[aiohttp]~=1.3.0"
+      "azure-ai-voicelive[aiohttp]~=1.3.1"
 
     echo "=== Import smoke tests ==="
     python - <<'PY'
@@ -129,15 +129,15 @@ validation:
     assert MCPApprovalType.NEVER is not None
     assert MCPApprovalType.ALWAYS is not None
 
-    assert version("openai").startswith("2.53.")
-    assert version("azure-identity").startswith("1.25.")
+    assert version("openai").startswith("3.60.")
+    assert version("azure-identity").startswith("1.27.")
     assert version("fastrtc").startswith("0.0.")
     assert version("gradio").startswith("5.50.")
     assert version("azure-ai-voicelive").startswith("1.3.")
 
     print("voicelive-sdk-13-default-2026-07-15")
     print("voicelive-mcp-approval-request-response-surface")
-    print("openai-253-realtime-surface")
+    print("openai-3x-realtime-surface")
     print("fastrtc-gradio5-compatible")
     PY
 
@@ -150,11 +150,11 @@ validation:
     - "gradio OK"
     - "voicelive-sdk-13-default-2026-07-15"
     - "voicelive-mcp-approval-request-response-surface"
-    - "openai-253-realtime-surface"
+    - "openai-3x-realtime-surface"
     - "fastrtc-gradio5-compatible"
     - "VALIDATION_PASSED"
-last_validated: "2026-08-05"
-validated_by: "ricchi"
+last_validated: "2026-11-30"
+validated_by: "copilot-bot"
 known_issues_count: 1
 ---
 
@@ -171,11 +171,11 @@ the `openai` SDK's realtime API surface for Azure Voice Live (GA
 | Component | Pin | Tracks |
 |-----------|-----|--------|
 | Demo repo | SHA `ad612a6` on `main` | Three-rung architecture, benchmark harness, UI |
-| `openai` | `~=2.53.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |
-| `azure-identity` | `~=1.25.3` | `DefaultAzureCredential` + `get_bearer_token_provider` async |
+| `openai` | `~=3.60.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |
+| `azure-identity` | `~=1.27.0` | `DefaultAzureCredential` + `get_bearer_token_provider` async |
 | `fastrtc` | `~=0.0.34` | `AsyncStreamHandler`, `WebRTC`, `wait_for_item`; requires `gradio>=4,<6` |
 | `gradio` | `~=5.50.0` | Blocks UI, state management; held below 6 by KI-001 |
-| `azure-ai-voicelive` | `~=1.3.0` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |
+| `azure-ai-voicelive` | `~=1.3.1` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |
 
 ### Known issues
 
@@ -215,3 +215,4 @@ The validation script verifies:
 | 2026-05-28 | ricchi | Initial pin. Verified against voice-live-gradio v0.3.0 (ad612a6). All imports pass, websocket_base_url confirmed in openai SDK. |
 | 2026-06-08 | ricchi | Add `azure-ai-voicelive ~=1.2.0` (Rung 4). Bump docs URL to `voice-live-api-reference-2026-04-10` (302 OK). Extend validation.script with native SDK import + `AzureSemanticVad` GA field probe. Other 4 package versions unchanged (no upstream drift). |
 | 2026-08-05 | ricchi | Refresh compatible SDK stack: `openai ~=2.53.0`, `azure-ai-voicelive ~=1.3.0`, and keep `gradio ~=5.50.0` below 6 per FastRTC KI-001. Migrate Realtime concepts docs URL to `foundry-classic`. Correct MCP approval validation to smoke `ItemType.MCP_APPROVAL_REQUEST` / `.MCP_APPROVAL_RESPONSE` exact wire values and `MCPApprovalResponseRequestItem`. |
+| 2026-11-30 | copilot-bot | Refresh to `openai ~=3.60.0` (major 3), `azure-identity ~=1.27.0`, `azure-ai-voicelive ~=1.3.1`. openai 3.x keeps the Azure realtime contract used by Rungs 1–3: `AsyncAzureOpenAI(azure_endpoint, azure_deployment, api_version, websocket_base_url, azure_ad_token_provider)`, WSS path `<websocket_base_url>/realtime`, query `api-version` + `deployment` (inspected in `openai.lib.azure._configure_realtime`). |
