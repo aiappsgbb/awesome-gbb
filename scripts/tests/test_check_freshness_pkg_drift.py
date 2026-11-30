@@ -326,5 +326,47 @@ class PinnedVersionSuggestionTest(unittest.TestCase):
         self.assertNotIn("PINNED_VERSION=1.1.0", body)
 
 
+class RefreshCompanionsTest(unittest.TestCase):
+    """Package-drift issues must name the fixture floors and contract tests the
+    refresh has to update, or the coding agent's PR fails CI / proves nothing."""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        fixture = root / "skills" / "demo-skill" / "test-fixture" / "consumer_prompt.md"
+        fixture.parent.mkdir(parents=True)
+        fixture.write_text('pip install "azure-ai-projects~=2.6.0" "azure-identity~=1.27.0"\n', encoding="utf-8")
+        tests = root / "scripts" / "tests"
+        tests.mkdir(parents=True)
+        (tests / "test_demo_skill_contract.py").write_text(
+            'SKILL = "demo-skill"\nassert "azure-ai-projects~=2.6.0"\n', encoding="utf-8"
+        )
+        (tests / "test_other_contract.py").write_text('assert "azure-ai-projects 2.6.0"\n', encoding="utf-8")
+        (tests / "test_check_freshness_sample.py").write_text(
+            '"demo-skill" "azure-ai-projects" "2.6.0"\n', encoding="utf-8"
+        )
+        self._orig = (CF.SKILLS_DIR, CF.REPO_ROOT, CF.requests)
+        CF.SKILLS_DIR, CF.REPO_ROOT = root / "skills", root
+
+    def tearDown(self) -> None:
+        CF.SKILLS_DIR, CF.REPO_ROOT, CF.requests = self._orig
+        self._tmp.cleanup()
+
+    def test_body_lists_fixture_floor_and_contract_test(self) -> None:
+        CF.requests = _FakeRequests("2.11.0")
+        body = CF.detect_pkg_drift(_make_pin("azure-ai-projects", "2.6.0"))[0].body
+        self.assertIn("skills/demo-skill/test-fixture/consumer_prompt.md", body)
+        self.assertIn("`~=2.6.0`", body)
+        self.assertIn("scripts/tests/test_demo_skill_contract.py", body)
+        self.assertNotIn("test_other_contract.py", body)  # does not mention the skill
+        self.assertNotIn("test_check_freshness_sample.py", body)  # tooling sample data
+        self.assertIn("No `test-fixture/` floor for `azure-ai-projects`", body)
+
+    def test_unrelated_package_has_no_companions(self) -> None:
+        self.assertEqual(CF.refresh_companions("demo-skill", "httpx", "0.28.1", "0.29.0"), ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

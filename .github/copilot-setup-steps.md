@@ -50,6 +50,24 @@ determines the issue label (`impact:critical`, `impact:high`, etc.).
    only allowed edit unless the issue explicitly tells you to use
    `[skill-rewrite]`.
 
+5a. **Raise the test-fixture floor** for every package you bumped. Search
+   `skills/<skill>/test-fixture/` for that package's pip specifiers (the
+   issue lists the ones it found) and raise each floor to the new version
+   (`~=<new>`; for a range keep the cap and raise the lower bound). The live
+   `copilot-cli-matrix` leg installs what the fixture says, so an old floor
+   would keep proving the old release. `automation-pr-gate.yml` rejects a
+   pin bump whose fixture floor stays below it. Use `[fixture-floor-hold]`
+   only if the issue says the fixture must stay older.
+
+5b. **Run the unit tests and update contract tests that mirror the pin.**
+   Run `python -m unittest discover -s scripts/tests -p 'test_*.py'`
+   (or at least the files the issue lists). Contract tests such as
+   `scripts/tests/test_<skill>_*contract.py` often assert the pinned version,
+   the `validation.script` specifier, `last_validated` or `metadata.version`.
+   Update only those mirrored values to the refreshed ones. Never delete,
+   skip or loosen an assertion to make it pass; if a test fails for any
+   other reason, comment on the issue with the output and STOP.
+
 6. **Open the PR**. Title: `chore(<skill>): re-pin upstream → <short-sha>`
    or similar conventional message. Include `Co-authored-by: Copilot
    <223556219+Copilot@users.noreply.github.com>`.
@@ -80,7 +98,8 @@ on every PR — your PR will be rejected if you violate them.
 
 | Rule | How to comply |
 |------|---------------|
-| **One skill per PR** | Touch only `skills/<one-skill>/`. The issue scope IS the PR scope. |
+| **One skill per PR** | Touch only `skills/<one-skill>/` plus the contract tests in `scripts/tests/` that mirror its pin values. The issue scope IS the PR scope. |
+| **Fixture floor follows the pin** | Every bumped package's floor in `skills/<skill>/test-fixture/` is raised to the new version (step 5a). |
 | **No reference data edits** | Never modify `references/data-realism/**`. Those files are canon per AGENTS.md § 2.2. |
 | **No SKILL.md body changes** | Edit only the YAML frontmatter unless the issue says `[skill-rewrite]`. |
 | **PATCH bumps only** | Pin refreshes are PATCH (Z increments by 1). |
@@ -103,6 +122,10 @@ Only edit the explicit fields the issue lists:
 - `known_issues[*].status` (for closure events)
 - `last_validated`, `validated_by`, `known_issues_count`
 - `metadata.version` in SKILL.md (PATCH bump only)
+- the bumped package's pip specifiers in `skills/<skill>/test-fixture/`
+  (floor only, step 5a)
+- values in `scripts/tests/` contract tests that mirror the fields above
+  (step 5b)
 
 Everything else — including version refs in SKILL.md body and pin-file
 prose sections — stays. If body refreshes are warranted, the issue

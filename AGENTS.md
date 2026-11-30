@@ -413,9 +413,11 @@ For edits to fewer than 5 files, just edit them yourself. Sub-agent setup
 > invariants in this section are enforced as a CI gate on every PR
 > (Copilot-authored or human-authored). The gate rejects multi-skill
 > body edits, normalization of reference data, non-PATCH version bumps
-> for metadata-only changes, and description-length regressions beyond
-> 1024 chars. The opt-in commit-message tags `[multi-skill]`,
-> `[scrub-canon]`, and `[skill-rewrite]` bypass specific gates and
+> for metadata-only changes, description-length regressions beyond
+> 1024 chars, and pin package bumps whose `test-fixture/` floor stays
+> below the new version. The opt-in commit-message tags `[multi-skill]`,
+> `[scrub-canon]`, `[skill-rewrite]` and `[fixture-floor-hold]` bypass
+> specific gates and
 > make the human intent explicit in `git log` — they are required for
 > legitimate cross-cutting work.
 
@@ -766,12 +768,20 @@ When upstream advances:
    - `validated_by: <handle>` (or `copilot-bot`)
 5. **Bump SKILL.md `metadata.version` PATCH** (X.Y.Z → X.Y.(Z+1)).
    Per § 5, pin refresh is PATCH — not MINOR.
-6. **Open PR** touching ONLY `references/upstream-pin.md` and
-   `SKILL.md` frontmatter. The
+6. **Raise the fixture floor and update mirrored contract tests.** For
+   every bumped package, raise its pip floor in
+   `skills/<skill>/test-fixture/` to the new version so the live
+   `copilot-cli-matrix` leg proves the refreshed release;
+   `automation-pr-gate.yml` rejects a stale floor unless a commit carries
+   `[fixture-floor-hold]` with the reason. Update `scripts/tests/` contract
+   tests that assert pinned versions, specifiers, `last_validated` or
+   `metadata.version`; never weaken or skip them.
+7. **Open PR** touching ONLY `references/upstream-pin.md`, `SKILL.md`
+   frontmatter, the fixture floors and the mirrored contract tests. The
    [`automation-pr-gate.yml`](.github/workflows/automation-pr-gate.yml)
-   workflow rejects anything else (unless the appropriate opt-in tag is
-   in the commit message).
-7. **PR description MUST include evidence of live testing** — link to
+   workflow rejects SKILL.md body, multi-skill and canon edits (unless the
+   appropriate opt-in tag is in the commit message).
+8. **PR description MUST include evidence of live testing** — link to
    CI run, paste of test output, or screenshot. Reviewers reject PRs
    without evidence (§ 2.9).
 

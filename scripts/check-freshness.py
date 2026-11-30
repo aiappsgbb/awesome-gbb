@@ -778,6 +778,57 @@ def validation_instruction(pin: PinFile, name: str, latest: str) -> str:
     )
 
 
+def refresh_companions(
+    skill: str, name: str, pinned: str, latest: str
+) -> tuple[list[str], list[str]]:
+    """List the fixture floors and contract tests a package refresh must touch.
+
+    Fixture floors make the live CI leg prove the new release (the
+    automation gate rejects a stale one). Contract tests under
+    `scripts/tests/` often mirror pin values; they must be updated in the same
+    PR or the unit-test job fails.
+    """
+    name_re = re.compile(
+        r"(?<![A-Za-z0-9._-])"
+        + "[-_.]+".join(re.escape(part) for part in re.split(r"[-_.]+", name))
+        + r"(?:\[[^\]]*\])?\s*((?:~=|==|>=|<=|!=|<|>)\s*\d[0-9A-Za-z.*+!,<>=~ ]*)",
+        re.IGNORECASE,
+    )
+    fixture_lines: list[str] = []
+    fixture_dir = SKILLS_DIR / skill / "test-fixture"
+    if fixture_dir.is_dir():
+        for path in sorted(p for p in fixture_dir.rglob("*") if p.is_file()):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            specs = sorted({re.sub(r"\s+", "", m.group(1)).rstrip(",") for m in name_re.finditer(text)})
+            if specs:
+                rel = path.relative_to(REPO_ROOT).as_posix()
+                fixture_lines.append(
+                    f"- `{rel}`: raise the `{name}` floor ({', '.join(f'`{x}`' for x in specs)}) "
+                    f"to at least `{latest}` (e.g. `~={latest}`) so the live leg proves the new release"
+                )
+    test_lines: list[str] = []
+    tests_dir = REPO_ROOT / "scripts" / "tests"
+    needles = {skill, skill.replace("-", "_")}
+    if tests_dir.is_dir() and pinned:
+        for path in sorted(tests_dir.glob("test_*.py")):
+            if path.name.startswith(("test_check_freshness_", "test_automation_pr_gate")):
+                continue  # freshness tooling tests use skills only as sample data
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if any(n in text for n in needles) and name in text and pinned in text:
+                rel = path.relative_to(REPO_ROOT).as_posix()
+                test_lines.append(
+                    f"- `{rel}`: update expectations that mirror the `{name}` pin "
+                    f"(`{pinned}` → `{latest}`), `last_validated` or the skill version"
+                )
+    return fixture_lines, test_lines
+
+
 def detect_pkg_drift(pin: PinFile) -> list[Signal]:
     """Detect meaningful PyPI package drift.
 
@@ -846,6 +897,7 @@ def detect_pkg_drift(pin: PinFile) -> list[Signal]:
             if pinned_specifier.startswith(("~=", "=="))
             else f"~={pinned_specifier}"
         )
+        fixture_lines, test_lines = refresh_companions(pin.skill, name, pinned_release, latest)
         body = "\n".join(
             [
                 f"## 🔄 Refresh `{pin.skill}` — PyPI package `{name}` drift",
@@ -866,6 +918,8 @@ def detect_pkg_drift(pin: PinFile) -> list[Signal]:
                 "- `references/upstream-pin.md`: `last_validated`, "
                 "`validated_by: copilot-bot`",
                 "- `SKILL.md`: `metadata.version` (PATCH bump)",
+                *fixture_lines,
+                *test_lines,
                 "",
                 "Do **NOT** run a global search-and-replace on the "
                 "version number. SKILL.md body and pin-file prose "
@@ -876,10 +930,16 @@ def detect_pkg_drift(pin: PinFile) -> list[Signal]:
                 "",
                 "### Acceptance criteria",
                 "",
-                "- [ ] PR touches ONLY `references/upstream-pin.md` and "
-                "`SKILL.md` (frontmatter only)",
+                "- [ ] PR touches ONLY `references/upstream-pin.md`, "
+                "`SKILL.md` (frontmatter only), the skill's `test-fixture/` "
+                "floors for this package and the contract-test expectations "
+                "listed above",
                 "- [ ] `metadata.version` bumped PATCH only",
                 "- [ ] All pip specifiers stay `~=X.Y.Z` (compatible release)",
+                f"- [ ] No `test-fixture/` floor for `{name}` stays below `{latest}` "
+                "(enforced by `automation-pr-gate.yml`)",
+                "- [ ] `python -m unittest discover -s scripts/tests -p 'test_*.py'` "
+                "passes; contract tests are updated, never weakened or skipped",
                 "- [ ] CI gate `automation-pr-gate.yml` passes",
                 "- [ ] CI gate `skill-validation.yml` passes",
                 "- [ ] CI gate `pin-validation.yml` passes "

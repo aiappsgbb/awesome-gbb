@@ -343,5 +343,67 @@ class AuditTagTests(unittest.TestCase):
             self.assertEqual(errs, [])
 
 
+def make_pin(version: str, identity: str = "1.25.3") -> str:
+    return (
+        "---\nschema_version: 2\npackages:\n"
+        f"  - name: azure-ai-projects\n    source: pypi\n    version: \"{version}\"\n"
+        f"  - name: azure-identity\n    source: pypi\n    version: \"{identity}\"\n"
+        "---\n\nprose\n"
+    )
+
+
+class FixtureFloorTests(unittest.TestCase):
+    PIN = "skills/x/references/upstream-pin.md"
+
+    def _run(self, new_pin: str, fixture: str, opts=frozenset(), old_pin: str | None = None):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            pin = root / self.PIN
+            pin.parent.mkdir(parents=True)
+            pin.write_text(new_pin, encoding="utf-8")
+            fx = root / "skills" / "x" / "test-fixture" / "consumer_prompt.md"
+            fx.parent.mkdir(parents=True)
+            fx.write_text(fixture, encoding="utf-8")
+            with mock.patch.object(gate, "REPO_ROOT", root), \
+                 mock.patch.object(gate, "file_at_revision",
+                                   side_effect=lambda rev, path: old_pin or make_pin("2.6.0")):
+                return gate.gate_fixture_floor_follows_pin([self.PIN], set(opts), "origin/main")
+
+    def test_pin_bump_with_stale_fixture_floor_fails(self):
+        errs = self._run(make_pin("2.11.0"), 'pip install "azure-ai-projects~=2.6.0" "azure-identity~=1.25.3"')
+        self.assertEqual(len(errs), 1)
+        self.assertIn("azure-ai-projects~=2.6.0", errs[0])
+        self.assertIn("~=2.11.0", errs[0])
+
+    def test_pin_bump_with_raised_floor_passes(self):
+        self.assertEqual(self._run(make_pin("2.11.0"), "install `azure-ai-projects~=2.11.0` then"), [])
+
+    def test_unbumped_package_with_old_floor_is_not_judged(self):
+        # azure-identity is stale vs its pin but was not bumped in this PR.
+        errs = self._run(make_pin("2.11.0", identity="1.27.0"), '"azure-ai-projects~=2.11.0" "azure-identity~=1.25.3"',
+                         old_pin=make_pin("2.6.0", identity="1.27.0"))
+        self.assertEqual(errs, [])
+
+    def test_range_floor_and_name_normalization(self):
+        errs = self._run(make_pin("2.11.0"), 'pip install "Azure_AI.Projects>=2.6,<3"')
+        self.assertEqual(len(errs), 1)
+        self.assertEqual(self._run(make_pin("2.11.0"), 'pip install "azure-ai-projects>=2.11,<3"'), [])
+
+    def test_prerelease_ordering(self):
+        self.assertTrue(gate.stale_floor("==1.0.0b1", "1.0.0"))
+        self.assertTrue(gate.stale_floor("==1.0.0b260730", "1.0.0b260813"))
+        self.assertFalse(gate.stale_floor("==1.0.0b260813", "1.0.0b260813"))
+        self.assertFalse(gate.stale_floor("<3", "2.11.0"))
+
+    def test_shell_variable_and_similar_names_ignored(self):
+        fixture = '"azure-ai-projects~=${PINNED_VERSION}" "azure-ai-projects-extra~=1.0.0"'
+        self.assertEqual(self._run(make_pin("2.11.0"), fixture), [])
+
+    def test_hold_opt_in_bypasses(self):
+        errs = self._run(make_pin("2.11.0"), '"azure-ai-projects~=2.6.0"', opts={"[fixture-floor-hold]"})
+        self.assertEqual(errs, [])
+        self.assertIn("[fixture-floor-hold]", gate.collect_opt_ins(["x [fixture-floor-hold]"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

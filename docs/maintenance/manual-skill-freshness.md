@@ -125,6 +125,12 @@ specifier of the drifting package to be bumped instead and warns not to set
 `PINNED_VERSION`; if the script does not install the package at all, it says
 so rather than inventing a re-validation command.
 
+Package-drift bodies also list the skill's `test-fixture/` specifiers and the
+`scripts/tests/` contract tests that mirror the old pin. A refresh PR must
+raise those fixture floors (the automation gate rejects a stale floor unless a
+commit carries `[fixture-floor-hold]`) and update the mirrored test values,
+never weaken them, so the live leg proves the new release and unit tests pass.
+
 For an older issue reporting only `~=1.25.3` to `1.25.3`, confirm there are
 no other signals before closing it as a false positive. In a consolidated
 issue, an independent upstream lookup failure or real version change remains
