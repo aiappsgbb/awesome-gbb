@@ -27,7 +27,8 @@ The tested server accepts Entra v2 tokens for its own API, not Microsoft tokens.
    custody.
 5. After isolated tenant/subscription preflight, use
    [provision_connection.py](python/provision_connection.py) with the standard
-   ARM `ResourceManagementClient`, API **2026-05-01**, and the exact approved
+   ARM `azure.mgmt.resource.resources.ResourceManagementClient` (azure-mgmt-resource
+   26), API **2026-05-01**, and the exact approved
    project-connection resource ID. Build properties with
    `build_oauth_properties`; `provision_connection(..., approved=True)` refuses
    implicit overwrite and returns only non-secret readback fields.

@@ -13,6 +13,68 @@ and repeatable operations in
 Moving this history out of the skill does not change the tested code or
 convert any unproven acceptance row into PASS.
 
+## Dependency family refresh - 2.1.0
+
+On 2026-11-30 the Hosted and management manifests moved to the current
+Microsoft Agent Framework / Agent Server / Projects family (freshness
+issue #496). The resource-server manifest is unchanged. Resolved locally on
+macOS, Python **3.13.18**; CI reports its own Ubuntu/Python 3.12 run.
+
+| Environment | Resolved packages relevant to the contract |
+|---|---|
+| Resource server | FastMCP 2.14.7; MCP 1.29.1; PyJWT 2.10.1 (unchanged) |
+| Management | azure-ai-projects 2.11.0; azure-identity 1.27.0; azure-mgmt-resource 26.0.0; httpx 0.28.1; PySocks 1.7.1 |
+| Hosted | agent-framework-core 1.26.0; agent-framework-openai 1.18.2; agent-framework-foundry 1.16.2; agent-framework-foundry-hosting 1.0.0b261112; azure-ai-projects 2.11.0; azure-identity 1.27.0; MCP 2.3.0 |
+| Hosted server adapters | azure-ai-agentserver-core 2.3.0; azure-ai-agentserver-responses 2.4.0; azure-ai-agentserver-invocations 1.3.0 |
+
+Hosting 1.0.0b261112 requires MCP `>=2.2,<3` and core `>=1.25`, so Hosted
+moved to MCP 2.3. FastMCP 2.14.7 still requires MCP `<2`; the resource server
+therefore stays independently on MCP 1.29 (KI-001 now applies only there).
+Foundry provider 1.16.2 allows Projects `<3`, so Hosted and management both
+use Projects 2.11 in separate environments.
+
+Code adaptations:
+
+- **azure-mgmt-resource 26:** the top-level `azure.mgmt.resource`
+  client import was removed (use `azure.mgmt.resource.resources`) and
+  `ResourcesOperations.get_by_id` / `begin_create_or_update_by_id` take
+  `api_version` keyword-only. The 23.x positional call would raise
+  `TypeError`. `provision_connection.py` now passes `api_version=` and
+  `parameters=` by keyword (also valid on 23.x); a local test pins the
+  keyword-only signature.
+- **Agent Server Responses 1.0.0b8 -> 2.4.0 / hosting 1.0.0b261112:** the
+  canonical `hosted_agent.py` composition (`Agent` + `FoundryChatClient` +
+  `FoundryToolbox` + `ResponsesHostServer(agent).run_async()`) needed no code
+  change. Inside the wrapper, `_ToolboxAuth` now only sets the platform bearer;
+  the `x-agent-foundry-call-id` platform header moved to a per-operation MCP
+  header provider that rebinds the session when caller headers change. The
+  offline wrapper test was rewritten for that split. Toolbox consent is still
+  converted only during agent initialization (source-reviewed); KI-002 stays open.
+
+Local evidence (no Azure needed): pin `validation.script` PASS with all three
+expected markers and `pip check`; server 9 + policy/contract 18, management 16
+and hosted 3 unittest cases PASS; all three environments compatible.
+
+Live evidence, LOCAL host only (no resources created or changed): the
+unchanged `hosted_agent.main()` ran under the Hosted manifest with only
+`ManagedIdentityCredential` swapped for the developer CLI credential,
+against an existing project and model deployment.
+
+1. Toolbox replaced by a local no-op tool: readiness healthy; non-stream
+   `POST /responses` completed with the expected text; a streamed request
+   completed with a function call and the tool's exact result.
+2. Real retained demo Toolbox (versioned endpoint, read-only use): `who_am_i`
+   was called through Toolbox and returned validated delegated claims from the
+   custom MCP (`source: validated_inbound_bearer`, custom API audience,
+   `scp: demo.read`) for the already-consented developer user; the final
+   answer rendered them. Values are kept private.
+
+Boundary: run 2 authenticated the local host with the user's own credential
+and no platform caller context. It proves the new cohort's Toolbox/consent
+transport works for an already-consented user. It is **not** Hosted platform
+caller-context propagation, first/late consent, revocation, two-user
+isolation or Hosted/direct evidence; the acceptance matrix below is unchanged.
+
 ## Reusable-core and future-profile consolidation - 1.3.0
 
 The local 1.1.0, 1.1.1 and 1.2.0 corrections are preserved together: actual
@@ -331,6 +393,9 @@ factory, with a real OpenAI/httpx two-turn continuation regression and a
 completed/empty-output guard.
 
 ### Isolated environment cohorts
+
+Historical 2026-09-11 cohort; superseded for Hosted and management by the
+2.1.0 refresh above.
 
 Local environments were inspected on 2026-09-11: macOS, Python **3.14.5**.
 CI uses Ubuntu/Python **3.12** and must be reported independently. These are

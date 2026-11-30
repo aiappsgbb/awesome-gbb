@@ -18,7 +18,7 @@ shared user credential, frontend, jobs or Graph data.
    With identity diagnostics explicitly enabled, compare actual `oid`/`tid`
    with an independently validated caller and verify the final answer renders
    returned claims, not a synthetic label. Ask for demo items separately.
-4. Repeat through the Hosted Toolbox agent using Responses 2.0.0 and the pinned
+4. Repeat through the Hosted Toolbox agent using Responses protocol 2.0.0 and the pinned
    Toolbox version. Prove the server receives a delegated token for its API,
    not the runtime/developer principal. Do not reveal opaque call IDs or tokens.
 5. In an independent browser profile sign in as user B. Exercise first consent

@@ -78,9 +78,9 @@ health before demonstrations; do not claim perpetual OAuth credentials.
    Use the canonical bridge builders, not a static `authorization` bearer.
 7. **Stage and deploy Hosted:** run `stage_hosted.py` into a new directory.
    The Hosted service path must remain inside that directory. Use the
-   canonical Dockerfile with its default container identity, Responses 2.0.0,
-   `FoundryToolbox` and a versioned `TOOLBOX_ENDPOINT`. Management SDK 2.6 and
-   Hosted SDK 2.3 live in separate environments. No custom token transport
+   canonical Dockerfile with its default container identity, Responses protocol 2.0.0,
+   `FoundryToolbox` and a versioned `TOOLBOX_ENDPOINT`. Management and Hosted
+   each use Projects SDK 2.11 in separate environments. No custom token transport
    or duplicated Toolbox wrapper.
 8. **Invoke as the user:** use `invoke_agent.py`. Prompt uses project
    Responses with `agent_reference`; Hosted uses the agent-bound OpenAI
