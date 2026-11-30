@@ -523,14 +523,14 @@ class TestUnitWorkflowContract(unittest.TestCase):
             {
                 "pydantic~=2.13.5",
                 "httpx~=0.28.1",
-                "azure-mgmt-appcontainers~=5.0.0",
-                "azure-cosmos[aio]~=4.16.4",
-                "azure-storage-blob[aio]~=12.30.1",
-                "azure-keyvault-secrets~=4.11.2",
+                "azure-mgmt-appcontainers~=5.1.0",
+                "azure-cosmos[aio]~=4.17.1",
+                "azure-storage-blob[aio]~=12.31.1",
+                "azure-keyvault-secrets~=4.12.0",
                 "azure-monitor-query~=2.0.0",
                 "fastmcp~=4.0.1",
                 "fastmcp-tasks~=4.0.1",
-                "mcp~=2.1.1",
+                "mcp~=2.3.0",
             }.issubset(installed)
         )
 
