@@ -16,7 +16,7 @@ description: >
   DO NOT USE FOR: MAF agents (use foundry-hosted-agents), prompt agents,
   declarative agents, general Azure deploy.
 metadata:
-  version: "4.0.1"
+  version: "4.0.2"
 ---
 
 # Microsoft Copilot SDK 2.0 Hosted Agents on Foundry

@@ -28,7 +28,7 @@ upstream:
 packages:
   - name: microsoft-copilot-sdk
     source: pypi
-    version: "2.0.3"
+    version: "2.0.4"
     upstream_changelog: https://github.com/microsoft/copilot-sdk/releases
     notes: |
       Renamed from `github-copilot-sdk` at 2.0.0. The legacy distribution
@@ -111,7 +111,7 @@ validation:
     . .venv/bin/activate
     pip uninstall --quiet --yes github-copilot-sdk || true
     pip install --quiet \
-      "microsoft-copilot-sdk~=2.0.3" \
+      "microsoft-copilot-sdk~=2.0.4" \
       "azure-ai-agentserver-invocations~=${PINNED_VERSION:-1.3.0}" \
       "azure-identity~=1.27.0"
     python - <<'PY'
@@ -154,7 +154,7 @@ validation:
     - "ok empty mode requires base_directory or session_fs"
     - "ok NamedProviderConfig with bearer_token_provider"
 
-last_validated: 2026-11-29
+last_validated: 2026-11-30
 validated_by: copilot-bot
 known_issues_count: 3
 ---
