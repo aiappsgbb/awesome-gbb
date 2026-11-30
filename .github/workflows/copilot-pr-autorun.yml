@@ -15,7 +15,8 @@ name: Copilot PR autorun
 # `POST /actions/runs/{id}/approve` is FORK-PR-ONLY — it returns
 # 403 "This run is not from a fork pull request" for same-repo branches, even
 # with a full-admin token. Copilot coding-agent PRs live on same-repo branches
-# (copilot/*, author app/copilot-swe-agent), NOT forks, so /approve can never
+# (copilot/*, opened by the agent on behalf of the assigning user), NOT forks,
+# so /approve can never
 # release them. The held runs surface as `status=completed,
 # conclusion=action_required`; a maintainer-triggered
 # `POST /actions/runs/{id}/rerun` (actions:write) re-queues them and bypasses
@@ -26,8 +27,9 @@ name: Copilot PR autorun
 #
 # SECURITY: triggers ONLY on schedule / workflow_dispatch (never
 # pull_request_target) and NEVER checks out or executes PR head code — it only
-# calls the GitHub REST API. The author is hard-filtered to
-# app/copilot-swe-agent, so it can only ever act on Copilot's own PRs.
+# calls the GitHub REST API. PRs are hard-filtered to same-repo copilot/*
+# branches that are authored by app/copilot-swe-agent or assigned to Copilot,
+# so it only acts on coding-agent PRs (fork PRs are excluded).
 #
 # REQUIRES secret AUTOMERGE_PAT — a fine-grained PAT scoped to THIS repo with:
 #   Actions ........ Read and write   (POST /actions/runs/{id}/rerun)
@@ -80,13 +82,19 @@ jobs:
             exit 1
           fi
 
-          # Open PRs authored by the Copilot coding agent (same filter as
-          # auto-merge-copilot.yml).
+          # Open Copilot coding-agent PRs (same filter as auto-merge-copilot.yml).
+          # Since late 2026 the agent opens PRs as the user who assigned the
+          # issue, not as app/copilot-swe-agent, so select by: same-repo head
+          # branch copilot/* AND (bot author OR Copilot assignee).
           if ! prs=$(gh pr list --repo "$REPO" \
-            --author "app/copilot-swe-agent" \
-            --state open \
-            --json number,isDraft,headRefOid \
-            --jq '.[] | [.number, .isDraft, .headRefOid] | @tsv'); then
+            --state open --limit 100 \
+            --json number,isDraft,headRefOid,headRefName,isCrossRepository,author,assignees \
+            --jq '.[] | select(.isCrossRepository == false
+                and (.headRefName | startswith("copilot/"))
+                and (.author.login == "app/copilot-swe-agent"
+                     or .author.login == "copilot-swe-agent"
+                     or any(.assignees[]; .login == "Copilot")))
+                  | [.number, .isDraft, .headRefOid] | @tsv'); then
             echo "::error::could not list Copilot PRs with AUTOMERGE_PAT"
             exit 1
           fi
