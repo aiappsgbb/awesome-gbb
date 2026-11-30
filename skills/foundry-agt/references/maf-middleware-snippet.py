@@ -1,5 +1,5 @@
 """Canonical MAF middleware wiring for Agent Governance Toolkit 4.1.0
-with Agent Framework Core 1.13.0.
+with Agent Framework Core 1.26.0.
 
 Source of truth for the prose example in `../../SKILL.md § Wiring snippet`.
 
@@ -105,7 +105,8 @@ def build_governed_agent(
         instructions,
         name=name,
         tools=tools,
-        middleware=stack,
+        middleware=stack,                         # must stay a list: AF 1.26 rejects a
+                                                   # single middleware object (TypeError)
     )
 
 

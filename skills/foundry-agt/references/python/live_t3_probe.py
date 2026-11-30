@@ -1,4 +1,4 @@
-"""Canonical live T3 verification probe for the AGT 4.1.0 / AF 1.13.0 pin.
+"""Canonical live T3 verification probe for the AGT 4.1.0 / AF 1.26.0 pin.
 
 Source of truth for the prose example in `../../SKILL.md § Verification status`.
 
@@ -14,7 +14,7 @@ proves, against a real `<ci-foundry-account>` deployment in
   - a real ``FoundryChatClient`` runs one benign prompt through a real,
     governed ``Agent`` (the same real AGT factory middleware stack
     ``contract_probe.build_factory_stack`` assembles, plus a counting
-    ``ChatMiddleware`` proven against the released AF 1.13 ``call_next()``
+    ``ChatMiddleware`` proven against the released AF 1.26 ``call_next()``
     no-argument shape) and gets back a real, non-empty response
   - the SAME real ``CapabilityGuardMiddleware`` instance deterministically
     allows the allowed tool exactly once and denies the denied tool before
@@ -35,6 +35,8 @@ pinned package set in a disposable venv — after a report claimed the
 opposite of each — and both re-confirmed the original finding:
 
   1. Released AF 1.13's ``ChatMiddleware.process(self, context, call_next)``
+     (re-verified unchanged on AF 1.26.0 by ``inspect.signature``:
+     ``call_next: Callable[[], Awaitable[None]]``)
      calls ``call_next()`` with NO arguments — data flows through the
      mutable ``context``, not through a return value or an argument to
      ``call_next``. Re-verified live: driving this exact probe's
@@ -123,10 +125,10 @@ REQUIRED_ENV_VARS = (
 # fails loudly instead of silently printing stale evidence.
 EXACT_VERSION_LINES = {
     "agent-governance-toolkit": "AGT_VERSION=4.1.0",
-    "agent-framework-core": "AF_CORE_VERSION=1.13.0",
-    "agent-framework-foundry": "AF_FOUNDRY_VERSION=1.10.4",
-    "agent-framework-openai": "AF_OPENAI_VERSION=1.12.0",
-    "azure-identity": "AZURE_IDENTITY_VERSION=1.25.3",
+    "agent-framework-core": "AF_CORE_VERSION=1.26.0",
+    "agent-framework-foundry": "AF_FOUNDRY_VERSION=1.16.2",
+    "agent-framework-openai": "AF_OPENAI_VERSION=1.18.2",
+    "azure-identity": "AZURE_IDENTITY_VERSION=1.27.0",
 }
 
 # Label prefix for each EXACT_VERSION_LINES entry (same keys). Used only to
@@ -258,6 +260,7 @@ async def run_live_inference(ns: SimpleNamespace, client, stack) -> int:
         """Counts real chat-completion calls made by the live FoundryChatClient.
 
         Proven against released AF 1.13's ``call_next()`` no-argument shape
+        (unchanged on AF 1.26.0)
         during this task's pre-implementation API proof: ``call_next`` takes
         no arguments and returns ``None`` -- the response is read back from
         the mutated ``context`` by the client's own middleware layer, not by

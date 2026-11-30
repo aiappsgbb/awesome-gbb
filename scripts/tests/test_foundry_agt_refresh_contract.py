@@ -105,7 +105,7 @@ def _stub_v4_ns() -> SimpleNamespace:
 class FoundryAgtRefreshContractTests(unittest.TestCase):
     def test_skill_is_major_and_path_a_only(self) -> None:
         meta, body = frontmatter(SKILL / "SKILL.md")
-        self.assertEqual(meta["metadata"]["version"], "2.0.1")
+        self.assertEqual(meta["metadata"]["version"], "2.1.0")
 
         description = meta["description"].lower()
         for forbidden in ("aca sidecar", "citadel adapter", "26.67", "0.00%"):
@@ -451,10 +451,10 @@ class FoundryAgtRefreshContractTests(unittest.TestCase):
 
         expected_packages = {
             "agent-governance-toolkit": "4.1.0",
-            "agent-framework-core": "1.13.0",
-            "agent-framework-foundry": "1.10.4",
-            "agent-framework-openai": "1.12.0",
-            "azure-identity": "1.25.3",
+            "agent-framework-core": "1.26.0",
+            "agent-framework-foundry": "1.16.2",
+            "agent-framework-openai": "1.18.2",
+            "azure-identity": "1.27.0",
         }
         actual_packages = {
             package["name"]: str(package["version"])
@@ -465,10 +465,10 @@ class FoundryAgtRefreshContractTests(unittest.TestCase):
         validation_script = pin_meta["validation"]["script"]
         for expected_substring in (
             "agent-governance-toolkit[full]~=${PINNED_AGT_VERSION:-4.1.0}",
-            "agent-framework-core~=${PINNED_AF_CORE_VERSION:-1.13.0}",
-            "agent-framework-foundry~=${PINNED_AF_FOUNDRY_VERSION:-1.10.4}",
-            "agent-framework-openai~=${PINNED_AF_OPENAI_VERSION:-1.12.0}",
-            "azure-identity~=${PINNED_IDENTITY_VERSION:-1.25.3}",
+            "agent-framework-core~=${PINNED_AF_CORE_VERSION:-1.26.0}",
+            "agent-framework-foundry~=${PINNED_AF_FOUNDRY_VERSION:-1.16.2}",
+            "agent-framework-openai~=${PINNED_AF_OPENAI_VERSION:-1.18.2}",
+            "azure-identity~=${PINNED_IDENTITY_VERSION:-1.27.0}",
             "references/python/contract_probe.py",
         ):
             self.assertIn(expected_substring, validation_script)
