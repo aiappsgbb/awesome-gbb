@@ -476,5 +476,38 @@ class VerifyAssignTokenTest(unittest.TestCase):
             self.assertEqual(CF.verify_assign_token("example/catalog"), 1)
 
 
+class OnlySkillsTest(unittest.TestCase):
+    """Trial runs restrict detection and reconciliation to named skills."""
+
+    def run_main(self, only):
+        seen = {}
+
+        def collect(pins, token):
+            seen["skills"] = sorted(p.skill for p in pins)
+            return []
+
+        def close(*args, **kwargs):
+            seen["catalog"] = kwargs["catalog_skills"]
+            return True
+
+        argv = ["check-freshness.py", "--upsert-issues", "--dry-run", "--only-skills", only]
+        with patch.object(CF.sys, "argv", argv), \
+             patch.object(CF, "discover_pin_files", return_value=[pin("a-skill"), pin("b-skill")]), \
+             patch.object(CF, "collect_signals", side_effect=collect), \
+             patch.object(CF, "close_resolved_issues", side_effect=close):
+            return CF.main(), seen
+
+    def test_filter_limits_pins_and_never_retires(self):
+        rc, seen = self.run_main("b-skill")
+        self.assertEqual(rc, 0)
+        self.assertEqual(seen["skills"], ["b-skill"])
+        self.assertEqual(seen["catalog"], set())
+
+    def test_unknown_skill_is_rejected(self):
+        rc, seen = self.run_main("nope")
+        self.assertEqual(rc, 2)
+        self.assertNotIn("skills", seen)
+
+
 if __name__ == "__main__":
     unittest.main()

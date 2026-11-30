@@ -95,6 +95,10 @@ red instead of reporting "no PRs" when it has expired. Regenerate either
 token with `scripts/setup-automerge-pat.sh` or the repository secret settings;
 never paste tokens into issues or logs.
 
+For a contained trial, add `-f only_skills=<skill>` to a dispatch: detection,
+issue upsert, Copilot assignment and closure are limited to that skill; other
+issues are not touched and nothing is closed as retired.
+
 In **copilot** mode, confirm:
 
 - auto-tier issues lose `manual-review`;

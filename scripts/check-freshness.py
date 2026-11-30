@@ -1578,6 +1578,12 @@ def main() -> int:
     )
     ap.add_argument("--dry-run", action="store_true", help="no API writes")
     ap.add_argument(
+        "--only-skills",
+        default="",
+        help="comma-separated skills to check and reconcile (trial runs); "
+        "issues of other skills are left untouched",
+    )
+    ap.add_argument(
         "--verify-assign-token",
         action="store_true",
         help="only check that GH_ASSIGN_TOKEN can assign @Copilot (no writes)",
@@ -1610,6 +1616,13 @@ def main() -> int:
     except ValueError as exc:
         print(f"ERROR: incomplete pin discovery — {exc}; no issues were changed", file=sys.stderr)
         return 2
+    only_skills = {x.strip() for x in args.only_skills.split(",") if x.strip()}
+    if only_skills:
+        unknown = only_skills - {p.skill for p in pins}
+        if unknown:
+            print(f"ERROR: --only-skills names skills without a pin: {sorted(unknown)}", file=sys.stderr)
+            return 2
+        pins = [p for p in pins if p.skill in only_skills]
     print(f"Discovered {len(pins)} pin files", file=sys.stderr)
 
     # Warn about skills without pin files (Tier C / internal IP)
@@ -1618,7 +1631,7 @@ def main() -> int:
         d.name for d in SKILLS_DIR.iterdir() if d.is_dir() and (d / "SKILL.md").exists()
     }
     for skill_dir in sorted(SKILLS_DIR.iterdir()):
-        if skill_dir.is_dir() and (skill_dir / "SKILL.md").exists():
+        if skill_dir.is_dir() and (skill_dir / "SKILL.md").exists() and not only_skills:
             if skill_dir.name not in pinned_skills:
                 print(
                     f"INFO: skill '{skill_dir.name}' has no upstream-pin.md "
@@ -1678,7 +1691,8 @@ def main() -> int:
             labels=labels,
             dry_run=args.dry_run,
             execution_mode=execution_mode,
-            catalog_skills=catalog_skills,
+            # A filtered trial must never retire skills outside its scope.
+            catalog_skills=set() if only_skills else catalog_skills,
         )
         if not upsert_ok or not close_ok:
             print("ERROR: one or more issue updates/closures failed", file=sys.stderr)

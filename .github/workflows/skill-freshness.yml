@@ -20,6 +20,10 @@ on:
           - manual
           - copilot
         default: repository
+      only_skills:
+        description: "Comma-separated skills to process (trial); empty = all"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -71,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ steps.mode.outputs.mode }}
+          ONLY_SKILLS: ${{ inputs.only_skills || '' }}
           # GH_ASSIGN_TOKEN is used for both bot assignment and bot removal.
           # The default GITHUB_TOKEN cannot assign/remove the Copilot bot, so
           # add COPILOT_ASSIGN_PAT to enable ownership reconciliation.
@@ -78,6 +83,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ARGS="--upsert-issues --consolidated --execution-mode $MODE --labels freshness,automation --output report.md --print-report"
+          if [ -n "$ONLY_SKILLS" ]; then
+            case "$ONLY_SKILLS" in
+              *[!a-z0-9,-]*) echo "::error::only_skills must be comma-separated skill names"; exit 2 ;;
+            esac
+            ARGS="$ARGS --only-skills $ONLY_SKILLS"
+          fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
