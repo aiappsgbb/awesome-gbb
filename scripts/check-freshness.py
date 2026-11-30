@@ -1089,7 +1089,7 @@ def search_issues(query: str, headers: dict[str, str]) -> list[dict[str, Any]] |
     try:
         response = requests.get(
             "https://api.github.com/search/issues",
-            params={"q": query},
+            params={"q": query, "per_page": 100},
             headers=headers,
             timeout=HTTP_TIMEOUT,
         )
@@ -1217,6 +1217,47 @@ def upsert_issue(
     return True
 
 
+def _run_reference() -> str:
+    server = os.environ.get("GITHUB_SERVER_URL")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    sha = os.environ.get("GITHUB_SHA")
+    run = f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else "a local run"
+    return f"{run} at commit `{sha}`" if sha else run
+
+
+def closure_evidence(skill: str, retired: bool) -> str:
+    if retired:
+        finding = (
+            f"`skills/{skill}/SKILL.md` no longer exists in the catalog checkout: "
+            "the skill was retired or renamed. A renamed skill is tracked by its "
+            "own freshness issue under the new name."
+        )
+    else:
+        finding = (
+            f"`skills/{skill}/references/upstream-pin.md` was discovered and every "
+            "enabled check (upstream SHA, PyPI packages, upstream known issues, "
+            "documentation links, validation age) completed with zero findings."
+        )
+    return (
+        "Closed automatically by the skill freshness detector "
+        f"({_run_reference()}).\n\n**Evidence:** {finding}\n\n"
+        "This is not live skill validation. Reopen if the closure is wrong."
+    )
+
+
+def post_issue_comment(issue_url: str, text: str, headers: dict[str, str]) -> bool:
+    try:
+        r = requests.post(f"{issue_url}/comments", json={"body": text}, headers=headers, timeout=HTTP_TIMEOUT)
+    except requests.RequestException as exc:
+        print(f"ERROR: comment on {issue_url} failed: {exc}", file=sys.stderr)
+        return False
+    if r.status_code >= 300:
+        print(f"ERROR: comment on {issue_url} returned {r.status_code}", file=sys.stderr)
+        return False
+    return True
+
+
 def close_resolved_issues(
     skills_with_signals: set[str],
     verified_skills: set[str],
@@ -1225,8 +1266,16 @@ def close_resolved_issues(
     labels: list[str],
     dry_run: bool,
     execution_mode: str,
+    catalog_skills: set[str] | None = None,
 ) -> bool:
-    """Close issues only for fully checked skills with zero remaining signals.
+    """Close issues for fully checked skills with zero remaining signals, and
+    for skills that no longer exist in the catalog (retired or renamed).
+
+    `catalog_skills` is the set of skill directories that still contain a
+    SKILL.md. When it is None or empty (e.g. a broken checkout) no issue is
+    closed as retired. A skill that still exists but lost its pin file is NOT
+    retired and stays open. Every closure first posts an evidence comment; if
+    the comment cannot be posted the issue stays open and the run fails.
 
     Searches for open issues with the freshness label and the 🔄 Refresh
     title pattern. Missing pins, manual SHA tracking and failed checks never
@@ -1262,9 +1311,10 @@ def close_resolved_issues(
         if not m:
             continue
         skill = m.group(1)
+        retired = bool(catalog_skills) and skill not in catalog_skills
         if skill in skills_with_signals:
             continue
-        if skill not in verified_skills:
+        if not retired and skill not in verified_skills:
             print(f"INFO: leaving {skill} open — not fully checked automatically", file=sys.stderr)
             continue
 
@@ -1290,17 +1340,15 @@ def close_resolved_issues(
         issue_number = issue.get("number")
         close_payload = {
             "state": "closed",
-            "state_reason": "completed",
-            "body": issue.get("body", "") + "\n\n---\n\n"
-                    "Enabled freshness checks completed without remaining signals. "
-                    "Closing automatically; this is not live skill validation.",
+            "state_reason": "not_planned" if retired else "completed",
             "labels": close_labels,
         }
+        evidence = closure_evidence(skill, retired)
 
         if execution_mode == "manual":
             if dry_run:
                 print(f"[DRY-RUN] would remove @{COPILOT_BOT_LOGIN} if present from issue: {title}")
-                print(f"[DRY-RUN] would close resolved issue: {title}")
+                print(f"[DRY-RUN] would comment and close {'retired' if retired else 'resolved'} issue: {title}")
                 continue
             if not issue_number:
                 print(
@@ -1319,12 +1367,17 @@ def close_resolved_issues(
                 all_ok = False
                 continue
         elif dry_run:
-            print(f"[DRY-RUN] would close resolved issue: {title}")
+            print(f"[DRY-RUN] would comment and close {'retired' if retired else 'resolved'} issue: {title}")
+            continue
+
+        if not post_issue_comment(issue_url, evidence, headers):
+            print(f"ERROR: evidence comment failed for {title} — leaving issue open", file=sys.stderr)
+            all_ok = False
             continue
 
         r = requests.patch(issue_url, json=close_payload, headers=headers, timeout=HTTP_TIMEOUT)
         if r.status_code < 300:
-            print(f"✓ closed resolved issue: {title}", file=sys.stderr)
+            print(f"✓ closed {'retired' if retired else 'resolved'} issue: {title}", file=sys.stderr)
         else:
             print(f"WARN: close for {title} returned {r.status_code}", file=sys.stderr)
             all_ok = False
@@ -1398,6 +1451,9 @@ def main() -> int:
 
     # Warn about skills without pin files (Tier C / internal IP)
     pinned_skills = {p.skill for p in pins}
+    catalog_skills = {
+        d.name for d in SKILLS_DIR.iterdir() if d.is_dir() and (d / "SKILL.md").exists()
+    }
     for skill_dir in sorted(SKILLS_DIR.iterdir()):
         if skill_dir.is_dir() and (skill_dir / "SKILL.md").exists():
             if skill_dir.name not in pinned_skills:
@@ -1459,6 +1515,7 @@ def main() -> int:
             labels=labels,
             dry_run=args.dry_run,
             execution_mode=execution_mode,
+            catalog_skills=catalog_skills,
         )
         if not upsert_ok or not close_ok:
             print("ERROR: one or more issue updates/closures failed", file=sys.stderr)

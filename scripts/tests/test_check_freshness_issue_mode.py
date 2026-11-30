@@ -372,11 +372,15 @@ class CloseResolvedIssuesManualModeTest(unittest.TestCase):
         self._orig_get = CF.requests.get
         self._orig_patch = CF.requests.patch
         self._orig_remove = CF.remove_copilot_from_issue
+        self._orig_comment = CF.post_issue_comment
+        self.comments: list[tuple[str, str]] = []
+        CF.post_issue_comment = lambda url, text, headers: self.comments.append((url, text)) or True
 
     def tearDown(self) -> None:
         CF.requests.get = self._orig_get
         CF.requests.patch = self._orig_patch
         CF.remove_copilot_from_issue = self._orig_remove
+        CF.post_issue_comment = self._orig_comment
 
     def _search_response(self, labels: list[str], number: int = 7, skill: str = "resolved-skill") -> FakeResponse:
         return FakeResponse(

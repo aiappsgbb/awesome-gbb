@@ -165,8 +165,13 @@ responses remain link-rot signals; access failures, throttling, server errors
 and transport failures require investigation rather than an invented new URL.
 
 Automatic closure requires a discovered, fully checked pin with no remaining
-findings. Failed checks, manually tracked SHA checks and absent pins cannot
-be closed based on silence. Unreadable or malformed pin files stop discovery
+findings (closed as *completed*), or a skill whose `skills/<name>/SKILL.md` no
+longer exists because it was retired or renamed (closed as *not planned*).
+Each closure first posts an evidence comment naming the run, commit and
+reason; if the comment fails the issue stays open and the run fails. Failed
+checks, manually tracked SHA checks and an existing skill whose pin is absent
+cannot be closed based on silence, and an empty skill listing never retires
+anything. Unreadable or malformed pin files stop discovery
 before issue writes. Freshness success is not live Azure validation.
 Failed, malformed or explicitly incomplete GitHub issue searches block the
 corresponding upsert/closure; they are never treated as an empty result that

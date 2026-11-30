@@ -728,6 +728,10 @@ drift signals with an impact classification:
 | 🟢 LOW | `impact:low` | Link rot, package PATCH bump (auto-covered by `~=`) |
 
 Issue title format: `🔄 Refresh \`<skill>\` — <N> signal(s), impact: <level>`.
+Issues close automatically, after an evidence comment, when every enabled
+check for the skill completes with zero findings, or when the skill directory
+no longer exists (retired/renamed — closed as *not planned*). Failed checks
+and existing skills without a pin never close on silence.
 Ownership then reconciles by execution mode:
 
 - **Manual mode** — auto-tier issues gain the `manual-review` label and stay
