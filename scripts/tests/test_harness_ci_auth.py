@@ -300,13 +300,13 @@ class HarnessCiAuthTests(unittest.TestCase):
     def test_runtime_guard_rejects_interpreter_and_dependency_substitution(self):
         namespace = self.smoke_namespace()
         versions = {
-            "agent-framework-core": "1.14.0",
-            "agent-framework-foundry": "1.11.0",
-            "agent-framework-foundry-hosting": "1.0.0b260813",
-            "azure-ai-agentserver-core": "2.1.0b1",
-            "azure-ai-agentserver-responses": "2.1.0b1",
-            "azure-ai-agentserver-invocations": "1.1.0b1",
-            "azure-identity": "1.25.3",
+            "agent-framework-core": "1.26.0",
+            "agent-framework-foundry": "1.16.2",
+            "agent-framework-foundry-hosting": "1.0.0b261112",
+            "azure-ai-agentserver-core": "2.3.0",
+            "azure-ai-agentserver-responses": "2.4.0",
+            "azure-ai-agentserver-invocations": "1.3.0",
+            "azure-identity": "1.27.0",
         }
         namespace["version"] = versions.__getitem__
         error = namespace["SmokeFailure"]
@@ -326,11 +326,11 @@ class HarnessCiAuthTests(unittest.TestCase):
                 patch.object(sys, "executable", str(executable)),
             ):
                 self.assertEqual(namespace["validate_runtime"](), versions)
-                for invalid in ("1.19.0", "1.25.2", "1.25.3b1", "1.26.0"):
+                for invalid in ("1.19.0", "1.26.9", "1.27.0b1", "1.28.0"):
                     versions["azure-identity"] = invalid
                     with self.subTest(version=invalid), self.assertRaises(error):
                         namespace["validate_runtime"]()
-                versions["azure-identity"] = "1.25.4"
+                versions["azure-identity"] = "1.27.1"
                 self.assertEqual(namespace["validate_runtime"](), versions)
                 with patch.dict(os.environ, {"PYTHONPATH": "/tmp/alternate"}):
                     with self.assertRaises(error):

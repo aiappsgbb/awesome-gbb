@@ -117,7 +117,8 @@ def assert_signature() -> None:
         assert signature.parameters[name].default is None
     assert signature.parameters["loop_max_iterations"].default == 10
     middleware_annotation = str(signature.parameters["middleware"].annotation)
-    assert "MiddlewareTypes | Sequence[MiddlewareTypes] | None" in middleware_annotation
+    assert "Sequence[MiddlewareTypes] | None" in middleware_annotation
+    assert "MiddlewareTypes | Sequence" not in middleware_annotation
     return_annotation = signature.return_annotation
     assert (
         return_annotation is Agent
@@ -126,15 +127,34 @@ def assert_signature() -> None:
     )
 
 
+def assert_middleware_sequence_only(client: NeverCalledChatClient) -> None:
+    caller = MessageInjectionMiddleware()
+    agent = create_harness_agent(
+        client=client,
+        disable_web_search=True,
+        middleware=[caller],
+    )
+    assert (agent.middleware or [])[-1] is caller
+    try:
+        create_harness_agent(
+            client=client,
+            disable_web_search=True,
+            middleware=caller,  # type: ignore[arg-type]
+        )
+    except TypeError:
+        return
+    raise AssertionError("a single middleware object must be rejected; pass a sequence")
+
+
 def assert_release_contract() -> None:
-    assert version("agent-framework-core").startswith("1.14.")
-    assert version("agent-framework-foundry").startswith("1.11.")
-    assert version("agent-framework-foundry-hosting") == "1.0.0b260813"
+    assert version("agent-framework-core").startswith("1.26.")
+    assert version("agent-framework-foundry").startswith("1.16.")
+    assert version("agent-framework-foundry-hosting") == "1.0.0b261112"
 
     release_signature = inspect.signature(BackgroundAgentsProvider.release_session)
     assert release_signature.parameters["cancel_running"].default is True
     assert release_signature.parameters["timeout"].default == 30.0
-    assert getattr(CompactionProvider, "after_run_once_per_turn", None) is None
+    assert getattr(CompactionProvider, "after_run_once_per_turn", None) is True
 
 
 def assert_defaults(client: NeverCalledChatClient) -> None:
@@ -436,6 +456,7 @@ def main() -> None:
         assert_compaction(client)
         print("HARNESS_COMPACTION_OK")
         assert_construction(client)
+        assert_middleware_sequence_only(client)
         assert_plan_execute_construction(client)
         assert_pending_approval_contract()
         print("HARNESS_CONSTRUCTION_OK")
