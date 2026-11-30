@@ -1501,6 +1501,44 @@ def close_resolved_issues(
 
     return all_ok
 
+def verify_assign_token(repo: str) -> int:
+    """Prove GH_ASSIGN_TOKEN can see this repo and the Copilot coding agent
+    as an assignable actor, without any write. Prints only non-secret facts
+    (HTTP status, token expiry header, bot visibility)."""
+    token = os.environ.get("GH_ASSIGN_TOKEN")
+    if not token:
+        print("ERROR: GH_ASSIGN_TOKEN (secret COPILOT_ASSIGN_PAT) is not set", file=sys.stderr)
+        return 1
+    try:
+        r = requests.get(
+            f"https://api.github.com/repos/{repo}",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "User-Agent": USER_AGENT,
+            },
+            timeout=HTTP_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        print(f"ERROR: assignment token probe failed: {exc}", file=sys.stderr)
+        return 1
+    expiry = r.headers.get("github-authentication-token-expiration", "no expiry reported")
+    print(f"assign token: GET /repos/{repo} -> HTTP {r.status_code}; expires: {expiry}")
+    if r.status_code != 200:
+        print("ERROR: COPILOT_ASSIGN_PAT is invalid, expired or lacks access to this repo", file=sys.stderr)
+        return 1
+    try:
+        bot_id = _resolve_copilot_bot_id(repo, token)
+    except (RuntimeError, requests.RequestException, KeyError, TypeError) as exc:
+        print(f"ERROR: assignable-actor lookup failed: {exc}", file=sys.stderr)
+        return 1
+    if not bot_id:
+        print(f"ERROR: @{COPILOT_BOT_LOGIN} is not an assignable actor for {repo}", file=sys.stderr)
+        return 1
+    print(f"assign token: @{COPILOT_BOT_LOGIN} is assignable")
+    return 0
+
+
 # ──────────────────────────── main ──────────────────────────────────
 
 
@@ -1540,11 +1578,25 @@ def main() -> int:
     )
     ap.add_argument("--dry-run", action="store_true", help="no API writes")
     ap.add_argument(
+        "--only-skills",
+        default="",
+        help="comma-separated skills to check and reconcile (trial runs); "
+        "issues of other skills are left untouched",
+    )
+    ap.add_argument(
+        "--verify-assign-token",
+        action="store_true",
+        help="only check that GH_ASSIGN_TOKEN can assign @Copilot (no writes)",
+    )
+    ap.add_argument(
         "--repo",
         default=DEFAULT_REPO,
         help=f"GitHub repo (default: {DEFAULT_REPO})",
     )
     args = ap.parse_args()
+
+    if args.verify_assign_token:
+        return verify_assign_token(args.repo)
 
     if not SKILLS_DIR.is_dir():
         print(f"ERROR: {SKILLS_DIR} does not exist", file=sys.stderr)
@@ -1564,6 +1616,13 @@ def main() -> int:
     except ValueError as exc:
         print(f"ERROR: incomplete pin discovery — {exc}; no issues were changed", file=sys.stderr)
         return 2
+    only_skills = {x.strip() for x in args.only_skills.split(",") if x.strip()}
+    if only_skills:
+        unknown = only_skills - {p.skill for p in pins}
+        if unknown:
+            print(f"ERROR: --only-skills names skills without a pin: {sorted(unknown)}", file=sys.stderr)
+            return 2
+        pins = [p for p in pins if p.skill in only_skills]
     print(f"Discovered {len(pins)} pin files", file=sys.stderr)
 
     # Warn about skills without pin files (Tier C / internal IP)
@@ -1572,7 +1631,7 @@ def main() -> int:
         d.name for d in SKILLS_DIR.iterdir() if d.is_dir() and (d / "SKILL.md").exists()
     }
     for skill_dir in sorted(SKILLS_DIR.iterdir()):
-        if skill_dir.is_dir() and (skill_dir / "SKILL.md").exists():
+        if skill_dir.is_dir() and (skill_dir / "SKILL.md").exists() and not only_skills:
             if skill_dir.name not in pinned_skills:
                 print(
                     f"INFO: skill '{skill_dir.name}' has no upstream-pin.md "
@@ -1632,7 +1691,8 @@ def main() -> int:
             labels=labels,
             dry_run=args.dry_run,
             execution_mode=execution_mode,
-            catalog_skills=catalog_skills,
+            # A filtered trial must never retire skills outside its scope.
+            catalog_skills=set() if only_skills else catalog_skills,
         )
         if not upsert_ok or not close_ok:
             print("ERROR: one or more issue updates/closures failed", file=sys.stderr)

@@ -84,6 +84,21 @@ script as `GH_ASSIGN_TOKEN`) for **both** Copilot assignment and Copilot
 removal. The default `GITHUB_TOKEN` cannot reliably assign or remove the
 Copilot bot, so ownership reconciliation depends on that PAT being present.
 
+Before any issue write, copilot-mode runs (dry runs included) execute
+`check-freshness.py --verify-assign-token`: it prints only the HTTP status,
+the token expiry header and whether `@copilot-swe-agent` is assignable, and
+fails the run if the PAT is missing, expired or cannot see the bot. To check
+the PAT without changing anything, dispatch
+`-f dry_run=true -f execution_mode=copilot`. `copilot-pr-autorun.yml`
+likewise probes `AUTOMERGE_PAT` (status and expiry only) every run and turns
+red instead of reporting "no PRs" when it has expired. Regenerate either
+token with `scripts/setup-automerge-pat.sh` or the repository secret settings;
+never paste tokens into issues or logs.
+
+For a contained trial, add `-f only_skills=<skill>` to a dispatch: detection,
+issue upsert, Copilot assignment and closure are limited to that skill; other
+issues are not touched and nothing is closed as retired.
+
 In **copilot** mode, confirm:
 
 - auto-tier issues lose `manual-review`;
