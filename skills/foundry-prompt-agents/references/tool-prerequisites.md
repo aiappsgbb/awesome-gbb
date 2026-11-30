@@ -19,11 +19,12 @@ replacements. Keep connection secrets out of agent definitions and logs.
 
 ## Resolve, then wire
 
-The SDK 2.4 connection reader is `project.connections.get(connection_name)`.
+The SDK 2.11 connection reader is `project.connections.get(connection_name)`.
 Use its returned `id`, not a display label or guessed ARM path. Do not request
 credentials merely to discover the connection. Fabric IQ and Work IQ use
 `project_connection_id`; Browser Automation nests it under
-`browser_automation_preview.connection`. The tested construction examples are
+`browser_automation.connection` (GA class; the legacy preview class uses
+`browser_automation_preview.connection`). The tested construction examples are
 in [SKILL.md](../SKILL.md#build-2026-additions-preview).
 
 For Azure AI Search, this structural excerpt assumes an authenticated `project`,

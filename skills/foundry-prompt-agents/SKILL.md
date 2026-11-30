@@ -18,7 +18,7 @@ description: >
   MCP server deployment (use foundry-mcp-aca), agent evaluation (use
   foundry-evals), KB retrieval (use foundry-iq-agent-integration).
 metadata:
-  version: "1.2.2"
+  version: "1.3.0"
 ---
 
 # Microsoft Foundry Prompt Agents — Reference Guide
@@ -117,7 +117,7 @@ via the `tools` parameter on `PromptAgentDefinition`.
 Follow [tool prerequisites and connections](references/tool-prerequisites.md)
 before creating an agent version. A tool definition references resources; it
 does not create a vector store, Search index, OAuth connection or browser
-resource. Use the declared SDK 2.4 cohort below; a current portal feature or
+resource. Use the declared SDK 2.11 cohort below; a current portal feature or
 newer schema is not permission to upgrade an application's runtime.
 
 ### Built-in tools
@@ -199,10 +199,10 @@ agent = project.agents.create_version(
 ### Build 2026 additions (preview)
 
 Availability is specific to the SDK and service. The examples below use the
-public **SDK 2.4** exports `FabricIQPreviewTool`, `WorkIQPreviewTool` and
-`BrowserAutomationPreviewTool`. Historical headings are retained for links;
-they are not import names. Preview tools require `allow_preview=True` on the
-project client. Tool Search, Skills and A2A have separate cohort boundaries.
+public **SDK 2.11** exports `FabricIQPreviewTool` and `WorkIQPreviewTool`
+(preview) and `BrowserAutomationTool` (GA tool page). Historical headings are
+retained for links; the Fabric and Work IQ headings are not import names.
+Preview tools require `allow_preview=True` on the project client. Tool Search, Skills and A2A have separate cohort boundaries.
 
 #### FabricIQTool
 
@@ -272,7 +272,7 @@ skill does not enable that unvalidated route or change the existing SDK pin.
 
 #### GuardrailTool
 
-`GuardrailTool` is **not exported by SDK 2.4** and is not a supported
+`GuardrailTool` is **not exported by SDK 2.11** and is not a supported
 `PromptAgentDefinition` tool in this cohort. There is no verified Preview alias.
 Configure Azure Content Safety (ACS) / service content filtering through its
 documented control plane, not an invented tool connection. An instruction
@@ -305,12 +305,18 @@ A2A because its container deployed.
 
 #### BrowserAutomationTool
 
-Lets a prompt agent drive a Playwright-backed remote browser session.
-This is a **preview** in the declared cohort, not a claim of future GA.
+Lets a prompt agent drive a Playwright-backed remote browser session through a
+Playwright Workspaces project connection. The [Browser automation tool page](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation)
+describes it as generally available, and the [prompt-agent quickstart](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation-prompt-agent-quickstart)
+uses the GA `BrowserAutomationTool` (wire type `browser_automation`, SDK
+`azure-ai-projects>=2.8.0`, no `allow_preview`). The
+[migration tool table](https://learn.microsoft.com/azure/foundry/agents/how-to/migrate#agent-tool-availability)
+still lists Browser Automation as Public Preview; treat the tool page as current
+and confirm region/model support before relying on it.
 
 ```python
 from azure.ai.projects.models import (
-    BrowserAutomationPreviewTool,
+    BrowserAutomationTool,
     BrowserAutomationToolConnectionParameters,
     BrowserAutomationToolParameters,
     PromptAgentDefinition,
@@ -319,8 +325,8 @@ from azure.ai.projects.models import (
 definition = PromptAgentDefinition(
     model="gpt-5-mini",
     instructions="Inspect only the approved synthetic test page.",
-    tools=[BrowserAutomationPreviewTool(
-        browser_automation_preview=BrowserAutomationToolParameters(
+    tools=[BrowserAutomationTool(
+        browser_automation=BrowserAutomationToolParameters(
             connection=BrowserAutomationToolConnectionParameters(
                 project_connection_id="<browser-connection-id>",
             ),
@@ -329,6 +335,9 @@ definition = PromptAgentDefinition(
 )
 ```
 
+The earlier preview class `BrowserAutomationPreviewTool`
+(`browser_automation_preview=...`, wire type `browser_automation_preview`) is
+still exported for existing agent versions; use the GA class for new ones.
 Use the [Browser Automation setup guide](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation)
 for the Playwright resource and project connection. Verify against an approved
 synthetic page and close the run-owned browser session; do not claim a missing
@@ -517,7 +526,7 @@ For a legacy integration, publishing is done in the **Foundry portal**:
 For a new integration, inspect the actual agent's identity and endpoint using
 the current publishing guide. Legacy agents can lack a unique identity; any
 replacement/cutover needs explicit authorization and caller/tool-access checks.
-Do not delete or recreate a serving agent automatically. The SDK 2.4 examples
+Do not delete or recreate a serving agent automatically. The SDK 2.11 examples
 here intentionally keep their existing project-endpoint invocation contract;
 they do not claim newer endpoint fields or silently upgrade the runtime.
 
@@ -571,7 +580,7 @@ See the `foundry-evals` skill for the complete evaluation workflow.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `PromptAgentDefinition` not found on import | `azure-ai-projects` < 2.0.0 installed | `pip install "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "httpx~=0.28.1"` |
-| `ModuleNotFoundError: No module named 'httpx'` on SDK import | `azure-ai-projects` 2.4.0 imports undeclared `httpx` | Install bounded `httpx~=0.28.1` explicitly (use the prerequisite command above) |
+| `ModuleNotFoundError: No module named 'httpx'` on SDK import | `azure-ai-projects` 2.4.0–2.11.0 import `httpx` without declaring it | Install bounded `httpx~=0.28.1` explicitly (use the prerequisite command above) |
 | "The project does not exist" | Wrong endpoint format or project not provisioned | Endpoint must be `https://<resource>.services.ai.azure.com/api/projects/<project>` (note `services.ai.azure.com`, not `ai.azure.com`) |
 | "Model not found" on create | Model not deployed in the Foundry project | Deploy the model in the portal or via `az` CLI |
 | Agent created but chat returns empty | No conversation created, or wrong `agent_reference` | Use `openai.conversations.create()` + correct name in `extra_body` |
@@ -616,10 +625,10 @@ from azure.ai.projects.models import (
     BingGroundingTool,
     FunctionTool,
     AzureAISearchTool,
-    # //build 2026 additions (preview) — see § 2 "Build 2026 additions"
-    FabricIQPreviewTool,
-    WorkIQPreviewTool,
-    BrowserAutomationPreviewTool,
+    # //build 2026 additions — see § 2 "Build 2026 additions"
+    FabricIQPreviewTool,       # preview
+    WorkIQPreviewTool,         # preview
+    BrowserAutomationTool,     # GA tool (legacy: BrowserAutomationPreviewTool)
     BrowserAutomationToolParameters,
     BrowserAutomationToolConnectionParameters,
 )
@@ -640,5 +649,5 @@ from azure.ai.projects.models import (
 | Managed Toolbox and preview Prompt bridge | `foundry-toolbox` |
 | Versioned Skills and resource-aware consumers | `foundry-skill-catalog` |
 | A2A peer-agent invocation | `foundry-toolbox` (`a2a` GA 1.0 versus `a2a_preview` 0.3) |
-| Remote browser automation (SDK 2.4 preview) | [Official browser setup](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation) |
+| Remote browser automation (GA `BrowserAutomationTool`, SDK 2.11) | [Official browser setup](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation) |
 | Eval-driven prompt optimization | [Official optimizer workflow](https://github.com/microsoft/azure-skills/blob/main/.github/plugins/azure-skills/skills/microsoft-foundry/foundry-agent/agent-optimizer/agent-optimizer.md) |

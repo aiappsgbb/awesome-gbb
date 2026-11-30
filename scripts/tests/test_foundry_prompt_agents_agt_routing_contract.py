@@ -46,7 +46,7 @@ class FoundryPromptAgentsAgtRoutingContractTests(unittest.TestCase):
             "[`foundry-agt`](../foundry-agt/SKILL.md#why-action-governance-matters)",
             section,
         )
-        self.assertIn("not exported by SDK 2.4", section)
+        self.assertIn("not exported by SDK 2.11", section)
         self.assertIn("no verified Preview alias", section)
         self.assertIn("not an enforced guardrail", section)
         self.assertNotRegex(section, r"from azure\.ai\.projects\.models import.*GuardrailTool")

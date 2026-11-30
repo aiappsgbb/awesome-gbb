@@ -1,4 +1,4 @@
-"""Execute documented tool constructors against the exact SDK 2.4 exports."""
+"""Execute documented tool constructors against the exact SDK 2.11 exports."""
 
 import ast
 import re
@@ -25,7 +25,7 @@ def execute_example(heading, next_heading):
 
 class ToolModelTests(unittest.TestCase):
     def test_exact_declared_sdk(self):
-        self.assertEqual(version("azure-ai-projects"), "2.4.0")
+        self.assertEqual(version("azure-ai-projects"), "2.11.0")
 
     def test_fabric_wire_shape(self):
         self.assertEqual(
@@ -47,8 +47,8 @@ class ToolModelTests(unittest.TestCase):
         self.assertEqual(
             execute_example("#### BrowserAutomationTool", "## 3 · Chat with the agent"),
             {
-                "type": "browser_automation_preview",
-                "browser_automation_preview": {
+                "type": "browser_automation",
+                "browser_automation": {
                     "connection": {"project_connection_id": "<browser-connection-id>"}
                 },
             },
@@ -83,7 +83,7 @@ class ToolModelTests(unittest.TestCase):
                             self.assertTrue(hasattr(models, name.name), name.name)
 
     def test_invalid_historical_names_have_no_alias(self):
-        for name in ("FabricIQTool", "WorkIQTool", "GuardrailTool", "BrowserAutomationTool"):
+        for name in ("FabricIQTool", "WorkIQTool", "GuardrailTool"):
             self.assertFalse(hasattr(models, name))
 
     def test_structured_inputs_survive_serialization(self):

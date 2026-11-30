@@ -87,7 +87,7 @@ validation:
     - "import ok: MCPTool"
     - "import ok: DefaultAzureCredential"
 
-last_validated: 2026-11-29
+last_validated: 2026-11-30
 validated_by: copilot-bot
 ---
 
