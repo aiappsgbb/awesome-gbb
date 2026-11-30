@@ -859,8 +859,8 @@ humans open the refresh PRs and use the normal PR path:
 > `POST /actions/runs/{id}/approve` is **fork-PR-only** — it returns
 > `403 "This run is not from a fork pull request"` for same-repo branches,
 > even with a full-admin token (verified live, 2026-06-27). Copilot
-> coding-agent PRs live on **same-repo** branches (`copilot/*`, author
-> `app/copilot-swe-agent`), not forks, so `/approve` can never release them.
+> coding-agent PRs live on **same-repo** branches (`copilot/*`), not forks,
+> so `/approve` can never release them.
 > A maintainer-triggered **rerun** of the held `completed/action_required`
 > run re-queues it past the gate (verified: `action_required → in_progress`
 > on rerun of PR #307). A run that has already executed is no longer
@@ -875,7 +875,15 @@ humans open the refresh PRs and use the normal PR path:
 > **Contents: Read-only**. Rotate by re-running the script.
 > `copilot-pr-autorun.yml` triggers ONLY on `schedule`/`workflow_dispatch`
 > (never `pull_request_target`) and NEVER checks out or executes PR head code
-> — it only calls the REST API, hard-filtered to `app/copilot-swe-agent`.
+> — it only calls the REST API.
+>
+> **PR selection (verified 2026-11-30, trial PR #608).** The coding agent now
+> opens PRs **as the user who assigned the issue** (author = that user, commits
+> co-authored by Copilot), not as `app/copilot-swe-agent`. An author filter
+> therefore silently matches nothing. Both `copilot-pr-autorun.yml` and
+> `auto-merge-copilot.yml` select open PRs whose head is a **same-repo**
+> `copilot/*` branch (fork PRs excluded) **and** that are either authored by
+> `app/copilot-swe-agent` or have `Copilot` as an assignee.
 
 > **🔒 Required-check invariant (path-filter-vs-required-check deadlock).**
 > The three PR gates above — `validate` (skill-validation), `gate`

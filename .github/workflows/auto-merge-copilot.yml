@@ -28,12 +28,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # List open non-draft PRs from copilot-swe-agent
+          # Open non-draft Copilot coding-agent PRs. The agent now opens PRs
+          # as the assigning user, so select same-repo copilot/* branches that
+          # are bot-authored or assigned to Copilot (same filter as
+          # copilot-pr-autorun.yml).
           gh pr list --repo "$GITHUB_REPOSITORY" \
-            --author "app/copilot-swe-agent" \
-            --state open \
-            --json number,title,isDraft \
-            --jq '.[] | select(.isDraft == false) | .number' | while read -r pr_num; do
+            --state open --limit 100 \
+            --json number,title,isDraft,headRefName,isCrossRepository,author,assignees \
+            --jq '.[] | select(.isDraft == false) | select(.isCrossRepository == false
+                and (.headRefName | startswith("copilot/"))
+                and (.author.login == "app/copilot-swe-agent"
+                     or .author.login == "copilot-swe-agent"
+                     or any(.assignees[]; .login == "Copilot")))
+                  | .number' | while read -r pr_num; do
 
             title=$(gh pr view "$pr_num" --repo "$GITHUB_REPOSITORY" --json title --jq '.title')
 
