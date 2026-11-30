@@ -440,5 +440,41 @@ class FreshnessOutcomesTest(unittest.TestCase):
         self.assertIn("no new resources or live retries", policy)
 
 
+class VerifyAssignTokenTest(unittest.TestCase):
+    """Copilot mode must prove COPILOT_ASSIGN_PAT before any issue write."""
+
+    def setUp(self):
+        guard = patch.object(CF.requests, "patch", side_effect=AssertionError("no writes"))
+        guard.start()
+        self.addCleanup(guard.stop)
+
+    def probe(self, status=200, bot_id="BOT", env=True):
+        resp = response({}, status)
+        resp.headers = {"github-authentication-token-expiration": "2027-01-01 00:00:00 UTC"}
+        environ = {"GH_ASSIGN_TOKEN": "test-only"} if env else {}
+        with patch.dict(CF.os.environ, environ, clear=True), \
+             patch.object(CF.requests, "get", return_value=resp), \
+             patch.object(CF, "_resolve_copilot_bot_id", return_value=bot_id) as resolve:
+            return CF.verify_assign_token("example/catalog"), resolve
+
+    def test_valid_token_with_assignable_bot_passes(self):
+        rc, resolve = self.probe()
+        self.assertEqual(rc, 0)
+        resolve.assert_called_once()
+
+    def test_missing_expired_or_unassignable_fails(self):
+        self.assertEqual(self.probe(env=False)[0], 1)
+        rc, resolve = self.probe(status=401)
+        self.assertEqual(rc, 1)
+        resolve.assert_not_called()
+        self.assertEqual(self.probe(bot_id=None)[0], 1)
+
+    def test_lookup_error_fails(self):
+        with patch.dict(CF.os.environ, {"GH_ASSIGN_TOKEN": "t"}, clear=True), \
+             patch.object(CF.requests, "get", return_value=response({})), \
+             patch.object(CF, "_resolve_copilot_bot_id", side_effect=RuntimeError("HTTP 401")):
+            self.assertEqual(CF.verify_assign_token("example/catalog"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

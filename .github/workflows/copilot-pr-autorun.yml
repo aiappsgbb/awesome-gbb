@@ -70,13 +70,26 @@ jobs:
             exit 0
           fi
 
+          # Prove the PAT still works (expired fine-grained PATs otherwise
+          # look like "no PRs"). Prints only status and expiry, never the token.
+          status=$(gh api -i "/repos/$REPO/actions/runs?per_page=1" 2>/dev/null \
+            | tr -d '\r' | awk 'NR==1{print $2} tolower($1)=="github-authentication-token-expiration:"{$1=""; print "expires:" $0}')
+          echo "AUTOMERGE_PAT probe: ${status:-no response}"
+          if ! printf '%s' "$status" | head -1 | grep -qx 200; then
+            echo "::error::AUTOMERGE_PAT is invalid, expired or lacks Actions read on $REPO — run scripts/setup-automerge-pat.sh"
+            exit 1
+          fi
+
           # Open PRs authored by the Copilot coding agent (same filter as
           # auto-merge-copilot.yml).
-          prs=$(gh pr list --repo "$REPO" \
+          if ! prs=$(gh pr list --repo "$REPO" \
             --author "app/copilot-swe-agent" \
             --state open \
             --json number,isDraft,headRefOid \
-            --jq '.[] | [.number, .isDraft, .headRefOid] | @tsv')
+            --jq '.[] | [.number, .isDraft, .headRefOid] | @tsv'); then
+            echo "::error::could not list Copilot PRs with AUTOMERGE_PAT"
+            exit 1
+          fi
 
           if [ -z "$prs" ]; then
             echo "No open Copilot PRs."

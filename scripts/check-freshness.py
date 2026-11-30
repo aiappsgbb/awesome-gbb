@@ -1501,6 +1501,44 @@ def close_resolved_issues(
 
     return all_ok
 
+def verify_assign_token(repo: str) -> int:
+    """Prove GH_ASSIGN_TOKEN can see this repo and the Copilot coding agent
+    as an assignable actor, without any write. Prints only non-secret facts
+    (HTTP status, token expiry header, bot visibility)."""
+    token = os.environ.get("GH_ASSIGN_TOKEN")
+    if not token:
+        print("ERROR: GH_ASSIGN_TOKEN (secret COPILOT_ASSIGN_PAT) is not set", file=sys.stderr)
+        return 1
+    try:
+        r = requests.get(
+            f"https://api.github.com/repos/{repo}",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "User-Agent": USER_AGENT,
+            },
+            timeout=HTTP_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        print(f"ERROR: assignment token probe failed: {exc}", file=sys.stderr)
+        return 1
+    expiry = r.headers.get("github-authentication-token-expiration", "no expiry reported")
+    print(f"assign token: GET /repos/{repo} -> HTTP {r.status_code}; expires: {expiry}")
+    if r.status_code != 200:
+        print("ERROR: COPILOT_ASSIGN_PAT is invalid, expired or lacks access to this repo", file=sys.stderr)
+        return 1
+    try:
+        bot_id = _resolve_copilot_bot_id(repo, token)
+    except (RuntimeError, requests.RequestException, KeyError, TypeError) as exc:
+        print(f"ERROR: assignable-actor lookup failed: {exc}", file=sys.stderr)
+        return 1
+    if not bot_id:
+        print(f"ERROR: @{COPILOT_BOT_LOGIN} is not an assignable actor for {repo}", file=sys.stderr)
+        return 1
+    print(f"assign token: @{COPILOT_BOT_LOGIN} is assignable")
+    return 0
+
+
 # ──────────────────────────── main ──────────────────────────────────
 
 
@@ -1540,11 +1578,19 @@ def main() -> int:
     )
     ap.add_argument("--dry-run", action="store_true", help="no API writes")
     ap.add_argument(
+        "--verify-assign-token",
+        action="store_true",
+        help="only check that GH_ASSIGN_TOKEN can assign @Copilot (no writes)",
+    )
+    ap.add_argument(
         "--repo",
         default=DEFAULT_REPO,
         help=f"GitHub repo (default: {DEFAULT_REPO})",
     )
     args = ap.parse_args()
+
+    if args.verify_assign_token:
+        return verify_assign_token(args.repo)
 
     if not SKILLS_DIR.is_dir():
         print(f"ERROR: {SKILLS_DIR} does not exist", file=sys.stderr)
