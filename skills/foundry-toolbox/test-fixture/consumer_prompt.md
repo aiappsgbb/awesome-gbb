@@ -4,7 +4,9 @@ Execute a live Microsoft Foundry Toolbox smoke against the CI project. This is
 an execution test, not a catalog-inspection task. Follow the exact API contract
 below; do not browse the repository or load the full SKILL.md into context.
 
-**Coverage:** this baseline retains SDK 2.4 / MAF 1.13. It does not certify the
+**Coverage:** this baseline uses SDK 2.11 / MAF 1.26 / MCP 2.3. It proves
+`FoundryToolbox` on an MCP-source version and stable Tool Search through the
+KI-003 legacy-mode MCP 2 consumer. It does not certify the
 additive A2A 1.0 management path, tuned search/pinning, Prompt preview bridge,
 Skills or private File Search. Those need the separately approved cases in
 `service_acceptance.md`; do not upgrade this runtime implicitly.
@@ -172,11 +174,11 @@ set -euo pipefail
 python3 -m venv "${GITHUB_WORKSPACE}/.scratch/foundry-toolbox/venv"
 source "${GITHUB_WORKSPACE}/.scratch/foundry-toolbox/venv/bin/activate"
 python -m pip install --quiet \
-  "azure-ai-projects~=2.4.0" \
-  "azure-identity~=1.25.3" \
-  "agent-framework~=1.13.0" \
-  "agent-framework-foundry-hosting==1.0.0b260730" \
-  "mcp~=1.29.0"
+  "azure-ai-projects~=2.11.0" \
+  "azure-identity~=1.27.0" \
+  "agent-framework~=1.26.0" \
+  "agent-framework-foundry-hosting==1.0.0b261112" \
+  "mcp~=2.3.0"
 ```
 
 Use a Bash heredoc to write the following program to
@@ -186,15 +188,23 @@ run it once with the venv interpreter:
 ```python
 import asyncio
 import os
+import sys
 import uuid
 
 from agent_framework_foundry_hosting import FoundryToolbox
 from azure.ai.projects import AIProjectClient
 from azure.ai.projects.models import (
     CodeInterpreterToolboxTool,
+    MCPToolboxTool,
     ToolSearchToolboxTool,
 )
 from azure.identity import DefaultAzureCredential
+
+sys.path.insert(
+    0,
+    os.path.join(os.environ["GITHUB_WORKSPACE"], "skills", "foundry-toolbox"),
+)
+from references.python.tool_search_legacy import tool_search_toolbox
 
 
 evidence_path = "/tmp/foundry-toolbox-smoke-evidence"
@@ -206,7 +216,17 @@ def record(message: str) -> None:
         evidence.write(f"{message}\n")
 
 
-async def verify_functions(
+def function_names(tool) -> set[str]:
+    names = {
+        getattr(function, "name", None)
+        or getattr(function, "__name__", None)
+        for function in tool.functions
+    }
+    names.discard(None)
+    return names
+
+
+async def verify_mcp_source(
     credential: DefaultAzureCredential,
     toolbox_url: str,
     toolbox_name: str,
@@ -216,17 +236,23 @@ async def verify_functions(
         url=toolbox_url,
         name=toolbox_name,
     ) as toolbox:
-        names = {
-            getattr(function, "name", None)
-            or getattr(function, "__name__", None)
-            for function in toolbox.functions
-        }
-        names.discard(None)
+        names = function_names(toolbox)
+        assert names, names
+        assert all(name.startswith("learn___") for name in names), names
+        record(f"FOUNDRY_TOOLBOX_FUNCTIONS names={','.join(sorted(names))}")
+
+
+async def verify_tool_search(
+    credential: DefaultAzureCredential,
+    toolbox_url: str,
+) -> None:
+    async with tool_search_toolbox(credential, toolbox_url) as toolbox:
+        names = function_names(toolbox)
         assert {"tool_search", "call_tool"} <= names, names
         record(f"TOOL_SEARCH_FUNCTIONS names={','.join(sorted(names))}")
 
 
-project_endpoint = os.environ["FOUNDRY_PROJECT_ENDPOINT"]
+project_endpoint = os.environ["FOUNDRY_PROJECT_ENDPOINT"].rstrip("/")
 toolbox_name = f"ci-smoke-tbx-{uuid.uuid4().hex[:8]}"
 
 with (
@@ -238,17 +264,20 @@ with (
 ):
     created = project.toolboxes.create_version(
         name=toolbox_name,
-        description="CI stable Tool Search smoke",
+        description="CI MCP-source FoundryToolbox smoke",
         tools=[
-            ToolSearchToolboxTool(name="tool-search"),
-            CodeInterpreterToolboxTool(name="code-interpreter"),
+            MCPToolboxTool(
+                server_label="learn",
+                server_url="https://learn.microsoft.com/api/mcp",
+                require_approval="never",
+            ),
         ],
     )
     try:
         assert created.name == toolbox_name
         assert created.version
         record(
-            f"TOOL_SEARCH_CREATED name={created.name} "
+            f"MCP_SOURCE_CREATED name={created.name} "
             f"version={created.version}"
         )
 
@@ -263,15 +292,35 @@ with (
             f"version={fetched.version}"
         )
 
-        toolbox_url = (
-            f"{project_endpoint.rstrip('/')}/toolboxes/{toolbox_name}"
-            f"/versions/{created.version}/mcp?api-version=v1"
-        )
         asyncio.run(
-            verify_functions(
+            verify_mcp_source(
                 credential,
-                toolbox_url,
+                f"{project_endpoint}/toolboxes/{toolbox_name}"
+                f"/versions/{created.version}/mcp?api-version=v1",
                 toolbox_name,
+            )
+        )
+
+        searchable = project.toolboxes.create_version(
+            name=toolbox_name,
+            description="CI stable Tool Search smoke",
+            tools=[
+                ToolSearchToolboxTool(name="tool-search"),
+                CodeInterpreterToolboxTool(name="code-interpreter"),
+            ],
+        )
+        assert searchable.name == toolbox_name
+        assert searchable.version and searchable.version != created.version
+        record(
+            f"TOOL_SEARCH_CREATED name={searchable.name} "
+            f"version={searchable.version}"
+        )
+
+        asyncio.run(
+            verify_tool_search(
+                credential,
+                f"{project_endpoint}/toolboxes/{toolbox_name}"
+                f"/versions/{searchable.version}/mcp?api-version=v1",
             )
         )
     finally:
@@ -298,7 +347,11 @@ Every management call in this Python smoke must stay under stable
 acceptance is a hard failure and triggers rollback rather than any retry under
 beta. Do not use generic Agent tool classes, a
 `create_toolbox_version` method, `allow_preview=True`, raw REST, or any preview
-feature header. Keep the Python Toolbox deletion inside this same smoke
+feature header. The program imports the canonical KI-003 consumer
+`references.python.tool_search_legacy` from the checked-out skill; do not copy
+or rewrite it, and do not point `FoundryToolbox` at the Tool Search version
+(KI-003: it fails `ListToolsResult` validation on MCP 2026-07-28). Deleting the
+Toolbox removes both of its versions. Keep the Python Toolbox deletion inside this same smoke
 program, but make it best-effort: once `create_version` succeeds, run the
 get/assert/verify steps inside a `try` whose `finally` attempts
 `project.toolboxes.delete(toolbox_name)`, so a raised assertion or meta-tool
@@ -313,7 +366,7 @@ failure.
 
 After both azd Toolboxes and the Python Toolbox have been cleaned up
 best-effort, execute this final block unchanged. It reads back the canonical
-archive destination, requires **five TOTAL records (two azd plus three SDK)**,
+archive destination, requires **seven TOTAL records (two azd plus five SDK)**,
 and only then writes PASS. A cleanup NOTE remains a cleanup limitation, not
 proof of absence. Do not relocate evidence, rerun creation, or independently
 write PASS if any assertion or file operation fails.
@@ -333,18 +386,25 @@ lines = raw.decode("utf-8").splitlines()
 patterns = (
     r"AZD_SERVICE_CREATED name=ci-smoke-azdsvc-[0-9a-f]{8}",
     r"AZD_CLI_CREATED name=ci-smoke-azdcli-[0-9a-f]{8}",
-    r"TOOL_SEARCH_CREATED name=ci-smoke-tbx-[0-9a-f]{8} version=\S+",
+    r"MCP_SOURCE_CREATED name=ci-smoke-tbx-[0-9a-f]{8} version=\S+",
     r"TOOLBOX_RETRIEVED name=ci-smoke-tbx-[0-9a-f]{8} version=\S+",
+    r"FOUNDRY_TOOLBOX_FUNCTIONS names=.+",
+    r"TOOL_SEARCH_CREATED name=ci-smoke-tbx-[0-9a-f]{8} version=\S+",
     r"TOOL_SEARCH_FUNCTIONS names=.+",
 )
-assert len(lines) == len(patterns) == 5
+assert len(lines) == len(patterns) == 7
 for pattern, line in zip(patterns, lines):
     assert re.fullmatch(pattern, line), "Missing or out-of-order hard-success record"
 assert lines[2].split(" ", 1)[1] == lines[3].split(" ", 1)[1], "SDK identity/version mismatch"
-names = set(lines[4].split("names=", 1)[1].split(","))
+mcp_names = lines[4].split("names=", 1)[1].split(",")
+assert all(name.startswith("learn___") for name in mcp_names), "FoundryToolbox MCP-source tools missing"
+search_name, search_version = lines[5].split(" ")[1:]
+assert search_name == lines[2].split(" ")[1], "Tool Search Toolbox identity mismatch"
+assert search_version != lines[2].split(" ")[2], "Tool Search version must be a new version"
+names = set(lines[6].split("names=", 1)[1].split(","))
 assert {"tool_search", "call_tool"} <= names, "Tool Search meta-tools missing"
 assert evidence.read_bytes() == raw, "Evidence changed during validation"
-print(f"TOOLBOX_ARCHIVE_EVIDENCE_VERIFIED records=5 sha256={hashlib.sha256(raw).hexdigest()}")
+print(f"TOOLBOX_ARCHIVE_EVIDENCE_VERIFIED records=7 sha256={hashlib.sha256(raw).hexdigest()}")
 marker.write_text("SMOKE_RESULT=PASS\n", encoding="utf-8")
 PY
 ```
@@ -366,6 +426,7 @@ printf 'SMOKE_RESULT=FAIL package install failed\n' > /tmp/foundry-toolbox-smoke
 printf 'SMOKE_RESULT=FAIL create_version failed\n' > /tmp/foundry-toolbox-smoke-result
 printf 'SMOKE_RESULT=FAIL get_version failed\n' > /tmp/foundry-toolbox-smoke-result
 printf 'SMOKE_RESULT=FAIL FoundryToolbox connect failed\n' > /tmp/foundry-toolbox-smoke-result
+printf 'SMOKE_RESULT=FAIL Tool Search legacy session failed\n' > /tmp/foundry-toolbox-smoke-result
 printf 'SMOKE_RESULT=FAIL Tool Search meta-tools missing\n' > /tmp/foundry-toolbox-smoke-result
 printf 'SMOKE_RESULT=FAIL evidence incomplete\n' > /tmp/foundry-toolbox-smoke-result
 ```

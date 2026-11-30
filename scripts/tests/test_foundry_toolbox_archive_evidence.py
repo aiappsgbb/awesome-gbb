@@ -1,4 +1,4 @@
-"""Run the fixture's final validator against synthetic five-record archives."""
+"""Run the fixture's final validator against synthetic seven-record archives."""
 
 from contextlib import redirect_stdout
 import io
@@ -17,8 +17,10 @@ CODE = re.search(r"python3 - <<'PY'\n(.*?)\nPY", FINAL, re.S).group(1)
 VALID = [
     "AZD_SERVICE_CREATED name=ci-smoke-azdsvc-12345678",
     "AZD_CLI_CREATED name=ci-smoke-azdcli-12345678",
-    "TOOL_SEARCH_CREATED name=ci-smoke-tbx-87654321 version=1",
+    "MCP_SOURCE_CREATED name=ci-smoke-tbx-87654321 version=1",
     "TOOLBOX_RETRIEVED name=ci-smoke-tbx-87654321 version=1",
+    "FOUNDRY_TOOLBOX_FUNCTIONS names=learn___microsoft_docs_fetch,learn___microsoft_docs_search",
+    "TOOL_SEARCH_CREATED name=ci-smoke-tbx-87654321 version=2",
     "TOOL_SEARCH_FUNCTIONS names=call_tool,tool_search",
 ]
 
@@ -43,11 +45,11 @@ class ToolboxArchiveEvidenceTests(unittest.TestCase):
                     failure = type(error)
             return marker.read_text(), output.getvalue(), failure
 
-    def test_exact_five_records_pass_with_archive_hash(self):
+    def test_exact_seven_records_pass_with_archive_hash(self):
         marker, output, error = self.validate(VALID)
         self.assertEqual(marker, "SMOKE_RESULT=PASS\n")
         self.assertIsNone(error)
-        self.assertRegex(output, r"TOOLBOX_ARCHIVE_EVIDENCE_VERIFIED records=5 sha256=[0-9a-f]{64}")
+        self.assertRegex(output, r"TOOLBOX_ARCHIVE_EVIDENCE_VERIFIED records=7 sha256=[0-9a-f]{64}")
 
     def test_missing_partial_extra_or_duplicate_archive_cannot_pass(self):
         for records in (None, [], VALID[:2], VALID + [VALID[0]], VALID[:4] + [VALID[3]]):
@@ -58,13 +60,16 @@ class ToolboxArchiveEvidenceTests(unittest.TestCase):
                 self.assertNotIn("VERIFIED", output)
 
     def test_different_sdk_identity_version_or_meta_tools_cannot_pass(self):
-        for replacement in (
-            "TOOLBOX_RETRIEVED name=ci-smoke-tbx-11111111 version=1",
-            "TOOLBOX_RETRIEVED name=ci-smoke-tbx-87654321 version=2",
-            "TOOL_SEARCH_FUNCTIONS names=tool_search",
+        for index, replacement in (
+            (3, "TOOLBOX_RETRIEVED name=ci-smoke-tbx-11111111 version=1"),
+            (3, "TOOLBOX_RETRIEVED name=ci-smoke-tbx-87654321 version=2"),
+            (4, "FOUNDRY_TOOLBOX_FUNCTIONS names=tool_search,call_tool"),
+            (5, "TOOL_SEARCH_CREATED name=ci-smoke-tbx-11111111 version=2"),
+            (5, "TOOL_SEARCH_CREATED name=ci-smoke-tbx-87654321 version=1"),
+            (6, "TOOL_SEARCH_FUNCTIONS names=tool_search"),
         ):
             records = VALID.copy()
-            records[4 if "FUNCTIONS" in replacement else 3] = replacement
+            records[index] = replacement
             marker, _, error = self.validate(records)
             self.assertEqual(marker, "SMOKE_RESULT=FAIL evidence incomplete\n")
             self.assertIs(error, AssertionError)
@@ -75,7 +80,7 @@ class ToolboxArchiveEvidenceTests(unittest.TestCase):
         self.assertIn('Path("/tmp/foundry-toolbox-smoke-evidence")', CODE)
         self.assertNotIn("printf 'SMOKE_RESULT=PASS", TEXT)
         self.assertIn("do not replay the azd smoke", TEXT)
-        self.assertIn("five TOTAL records (two azd plus three SDK)", TEXT)
+        self.assertIn("seven TOTAL records (two azd plus five SDK)", TEXT)
 
 
 if __name__ == "__main__":

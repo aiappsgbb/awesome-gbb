@@ -11,26 +11,24 @@ upstream:
 packages:
   - name: azure-ai-projects
     source: pypi
-    version: "2.4.0"
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: Stable Toolbox management and stable ToolSearchToolboxTool.
   - name: agent-framework
     source: pypi
-    version: "1.13.0"
+    version: "1.26.0"
     upstream_changelog: https://pypi.org/project/agent-framework/#history
     notes: Current core agent and MCP tool composition surface.
   - name: agent-framework-foundry-hosting
     source: pypi
-    version: "1.0.0b260730"
+    version: "1.0.0b261112"
     upstream_changelog: https://pypi.org/project/agent-framework-foundry-hosting/#history
-    notes: Exact prerelease containing FoundryToolbox; requires mcp>=1.24,<2.
+    notes: Exact prerelease containing FoundryToolbox; requires mcp>=2.2.0,<3.
   - name: mcp
     source: pypi
-    version: "1.29.0"
+    version: "2.3.0"
     upstream_changelog: https://pypi.org/project/mcp/#history
-    hold_below: "2.0.0"
-    hold_reason: KI-002
-    notes: Current MCP 1.x maintenance line; MCP 2 is blocked by the hosting package.
+    notes: MCP 2 line required by the hosting package; the KI-002 MCP 1.x hold is lifted.
 
 docs_to_revalidate:
   - https://learn.microsoft.com/azure/foundry/agents/how-to/install-cli-foundry-extensions
@@ -51,10 +49,16 @@ known_issues:
     status: closed_upstream_fixed
     workaround_location: removed in foundry-toolbox v2.0.0
   - id: KI-002
-    description: agent-framework-foundry-hosting 1.0.0b260730 requires mcp>=1.24,<2, so MCP 2 cannot resolve with the canonical FoundryToolbox consumer.
-    upstream_url: https://github.com/microsoft/agent-framework/issues/7446
+    description: agent-framework-foundry-hosting 1.0.0b260730 required mcp>=1.24,<2, so MCP 2 could not resolve with the canonical FoundryToolbox consumer. Fixed in 1.0.0b261112, which requires mcp>=2.2.0,<3.
+    upstream_url: https://pypi.org/project/agent-framework-foundry-hosting/1.0.0b261112/
+    status: closed_upstream_fixed
+    workaround_location: removed in foundry-toolbox v2.5.0 (MCP 1.x hold lifted)
+  - id: KI-003
+    description: |
+      With agent-framework 1.26.0, agent-framework-foundry-hosting 1.0.0b261112, mcp 2.3.0 and azure-ai-projects 2.11.0, FoundryToolbox negotiates MCP 2026-07-28 and fails to connect to a Toolbox version containing ToolSearchToolboxTool: ListToolsResult validation reports cacheScope, resultType and ttlMs missing. Versions without Tool Search return those fields and work. Observed live 2026-11-30 in an existing Foundry project in an internal test subscription with disposable Toolboxes, all deleted and read back as 404. Workaround: MCPStreamableHTTPTool over mcp.Client(..., mode="legacy"), which lists tool_search and call_tool but loses FoundryToolbox per-request call-id forwarding and identity rebinding. Re-check trigger: any drift signal on the pinned agent-framework-foundry-hosting or mcp packages means re-testing Tool Search through FoundryToolbox.
+    upstream_url: https://pypi.org/project/agent-framework-foundry-hosting/
     status: open
-    workaround_location: SKILL.md § "Current API matrix"
+    workaround_location: references/python/tool_search_legacy.py; SKILL.md § "Tool Search"
 
 validation:
   requires: [pypi]
@@ -65,12 +69,13 @@ validation:
     python -m venv .venv
     . .venv/bin/activate
     pip install --quiet \
-      "azure-ai-projects~=2.4.0" \
-      "agent-framework~=1.13.0" \
-      "agent-framework-foundry-hosting==1.0.0b260730" \
-      "mcp~=1.29.0"
+      "azure-ai-projects~=2.11.0" \
+      "agent-framework~=1.26.0" \
+      "agent-framework-foundry-hosting==1.0.0b261112" \
+      "mcp~=2.3.0"
     python - <<'PY'
     from importlib.metadata import version
+    import inspect
     from agent_framework import MCPStreamableHTTPTool
     from agent_framework_foundry_hosting import FoundryToolbox
     from azure.ai.projects import AIProjectClient
@@ -78,7 +83,8 @@ validation:
         ToolSearchToolboxTool,
         ToolboxSearchPreviewToolboxTool,
     )
-    from mcp import ClientSession
+    from mcp import Client, ClientSession
+    from mcp.client.streamable_http import streamable_http_client
 
     class OfflineCredential:
         def get_token(self, *scopes, **kwargs):
@@ -96,9 +102,13 @@ validation:
     assert ToolSearchToolboxTool().as_dict() == {"type": "toolbox_search"}
     assert ToolboxSearchPreviewToolboxTool().as_dict()["type"] == "toolbox_search_preview"
     assert FoundryToolbox and MCPStreamableHTTPTool and ClientSession
-    assert version("azure-ai-projects").startswith("2.4.")
-    assert version("agent-framework").startswith("1.13.")
-    assert version("mcp").startswith("1.29.")
+    assert "mode" in inspect.signature(Client.__init__).parameters
+    assert "mcp_client" in inspect.signature(MCPStreamableHTTPTool.__init__).parameters
+    assert "http_client" in inspect.signature(streamable_http_client).parameters
+    assert version("azure-ai-projects").startswith("2.11.")
+    assert version("agent-framework").startswith("1.26.")
+    assert version("agent-framework-foundry-hosting") == "1.0.0b261112"
+    assert version("mcp").startswith("2.3.")
     client.close()
     print("ok stable toolbox search")
     print("ok foundry toolbox current stack")
@@ -107,9 +117,9 @@ validation:
     - "ok stable toolbox search"
     - "ok foundry toolbox current stack"
 
-last_validated: 2026-08-04
+last_validated: 2026-11-30
 validated_by: ricchi
-known_issues_count: 2
+known_issues_count: 3
 ---
 
 # Upstream pin — `foundry-toolbox` skill
@@ -126,14 +136,33 @@ before `azd ai toolbox create --from-file`.
 
 | Package | Source | Pinned version | Notes |
 |---------|--------|----------------|-------|
-| `azure-ai-projects` | PyPI | **2.4.0** | Stable Toolbox management and stable `ToolSearchToolboxTool` |
-| `agent-framework` | PyPI | **1.13.0** | Current core agent and MCP tool composition surface |
-| `agent-framework-foundry-hosting` | PyPI | **1.0.0b260730** | Exact prerelease containing `FoundryToolbox`; requires `mcp>=1.24,<2` |
-| `mcp` | PyPI | **1.29.0** | Current MCP 1.x maintenance line; MCP 2 is blocked by the hosting package |
+| `azure-ai-projects` | PyPI | **2.11.0** | Stable Toolbox management and stable `ToolSearchToolboxTool` |
+| `agent-framework` | PyPI | **1.26.0** | Current core agent and MCP tool composition surface |
+| `agent-framework-foundry-hosting` | PyPI | **1.0.0b261112** | Exact prerelease containing `FoundryToolbox`; requires `mcp>=2.2.0,<3` |
+| `mcp` | PyPI | **2.3.0** | MCP 2 line required by the hosting package; the MCP 1.x hold is lifted |
 
 ## Verification checklist
 
 Run the `validation.script` front-matter block. Expected output contains both `ok ...` lines.
+
+### MAF 1.26 / MCP 2 refresh evidence — 2026-11-30
+
+`validation.script` passed locally with the specifiers above (Python 3.13).
+Live acceptance used an existing Foundry project in an internal subscription,
+the developer's Azure CLI identity with existing data-plane access, and
+disposable Toolboxes named `tbx-live-*` with UUID suffixes. No connection,
+role assignment or ARM resource was created or changed.
+
+| Scenario | Observed result |
+|---|---|
+| `toolboxes.create_version` / `get_version` / `get` / `delete` on SDK 2.11.0 | Succeeded; every Toolbox read back as 404 after delete |
+| Microsoft Learn MCP version, raw MCP 2 `ClientSession` | initialize (2025-11-25) and tools/list returned three `learn___` tools with `require_approval` metadata |
+| Same version through `FoundryToolbox` | Connected; three `learn___` functions |
+| `ToolSearchToolboxTool` + Code Interpreter version, raw MCP 2 session | tools/list returned `tool_search`, `call_tool` |
+| Same version through `FoundryToolbox` | Failed: `ListToolsResult` missing `cacheScope`, `resultType`, `ttlMs` (KI-003) |
+| Same version through `MCPStreamableHTTPTool` + `mcp.Client(..., mode="legacy")` | Connected; `call_tool`, `tool_search` |
+| MAF 1.26 `parse_tool_results` input | `mcp.types.CallToolResult` object; extractor fixed to dump it by alias |
+| Leftovers | Final project listing showed no `tbx-live*` Toolbox |
 
 ### Additional upstream-alignment evidence — 2026-09-13
 
@@ -166,7 +195,23 @@ Closed upstream. The GA Toolbox API no longer requires `Foundry-Features: Toolbo
 
 ### KI-002 - MCP 2 blocked by Agent Framework hosting
 
-`agent-framework-foundry-hosting==1.0.0b260730` requires
-`mcp>=1.24,<2`. Keep MCP on the 1.29 maintenance line until
-[microsoft/agent-framework#7446](https://github.com/microsoft/agent-framework/issues/7446)
-is resolved by a released, live-validated hosting package.
+Closed upstream. `agent-framework-foundry-hosting==1.0.0b260730` required
+`mcp>=1.24,<2`; the released
+[1.0.0b261112](https://pypi.org/project/agent-framework-foundry-hosting/1.0.0b261112/)
+requires `mcp>=2.2.0,<3`, and the 2026-11-30 live acceptance above ran on
+MCP 2.3.0. The MCP 1.x hold is lifted. Audit: originally tracked as
+microsoft/agent-framework issue 7446, a repository that no longer resolves.
+
+### KI-003 - Tool Search versions fail through `FoundryToolbox` on MCP 2
+
+Open. On `agent-framework` 1.26.0, `agent-framework-foundry-hosting`
+1.0.0b261112, `mcp` 2.3.0 and `azure-ai-projects` 2.11.0, `FoundryToolbox`
+negotiates MCP 2026-07-28. The Tool Search `tools/list` result omits
+`cacheScope`, `resultType` and `ttlMs`, so `ListToolsResult` validation fails
+and the Toolbox cannot connect. Observed live on 2026-11-30 (see evidence
+above). Use `references/python/tool_search_legacy.py`
+(`MCPStreamableHTTPTool` over `mcp.Client(..., mode="legacy")`) for Tool Search
+versions; it loses `FoundryToolbox` per-request call-id forwarding and
+identity rebinding. The freshness detector tracks both pinned packages: any
+drift signal on `agent-framework-foundry-hosting` or `mcp` is the trigger to
+re-test Tool Search through `FoundryToolbox` and close KI-003 when it passes.

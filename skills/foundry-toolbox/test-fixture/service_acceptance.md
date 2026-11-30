@@ -1,7 +1,7 @@
 # Additional Toolbox service acceptance
 
 Acceptance cases; executed subsets are recorded in the scoped validation record.
-The existing consumer fixture remains the SDK 2.4 / MAF baseline. These cases
+The existing consumer fixture remains the SDK 2.11 / MAF 1.26 baseline. These cases
 do not authorize Azure work. Before execution record
 an approved project, caller, cost bound, exact created-resource inventory,
 cleanup authority and expiry in private run artifacts. Use unique UUID names.

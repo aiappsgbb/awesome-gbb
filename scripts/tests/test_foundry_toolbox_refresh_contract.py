@@ -494,16 +494,17 @@ class FoundryToolboxCleanupContractTests(unittest.TestCase):
             f"{[getattr(n, 'lineno', '?') for n in rebindings]}",
         )
 
-    def test_exactly_five_hard_sidecar_records_remain(self) -> None:
-        """Guard: the fixture's five-record contract must survive the cleanup fix."""
+    def test_exactly_seven_hard_sidecar_records_remain(self) -> None:
+        """Guard: the fixture's seven-record contract must survive the cleanup fix."""
         fixture_text = FIXTURE.read_text(encoding="utf-8")
         python_record_calls = re.findall(r"(?<!def )record\(", self.source)
         bash_record_calls = re.findall(r'record "', fixture_text)
         self.assertEqual(
             len(python_record_calls),
-            3,
-            "expected exactly 3 python-side record(...) sidecar emission call-sites "
-            "(TOOL_SEARCH_CREATED, TOOLBOX_RETRIEVED, TOOL_SEARCH_FUNCTIONS)",
+            5,
+            "expected exactly 5 python-side record(...) sidecar emission call-sites "
+            "(MCP_SOURCE_CREATED, TOOLBOX_RETRIEVED, FOUNDRY_TOOLBOX_FUNCTIONS, "
+            "TOOL_SEARCH_CREATED, TOOL_SEARCH_FUNCTIONS)",
         )
         self.assertEqual(
             len(bash_record_calls),
@@ -513,8 +514,8 @@ class FoundryToolboxCleanupContractTests(unittest.TestCase):
         )
         self.assertEqual(
             len(python_record_calls) + len(bash_record_calls),
-            5,
-            "the fixture's hard sidecar-evidence contract requires exactly five "
+            7,
+            "the fixture's hard sidecar-evidence contract requires exactly seven "
             "record emissions total; the cleanup-path fix must not change this",
         )
 
@@ -663,9 +664,9 @@ class FoundryToolboxValidationDateContractTests(unittest.TestCase):
         )
         self.assertEqual(
             skill_validated,
-            "2026-08-04",
+            "2026-11-30",
             "both SKILL.md metadata.validated and the upstream pin last_validated "
-            "must equal 2026-08-04",
+            "must equal 2026-11-30",
         )
 
     def test_skill_metadata_version_includes_auth_boundary_correction(self) -> None:
@@ -1295,29 +1296,48 @@ class FoundryToolboxFixtureIdentifierContractTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tree = ast.parse(_extract_python_smoke())
 
-    def test_single_create_version_call_in_fixture(self) -> None:
+    def _calls_by_tool_types(self) -> dict[frozenset[str], ast.Call]:
+        result: dict[frozenset[str], ast.Call] = {}
+        for call in _create_version_calls(self.tree):
+            types = frozenset(_call_dotted_name(tool) for tool in _tools_list_elements(call))
+            result[types] = call
+        return result
+
+    def test_fixture_creates_mcp_source_and_tool_search_versions(self) -> None:
         calls = _create_version_calls(self.tree)
         self.assertEqual(
             len(calls),
-            1,
-            "expected exactly one project.toolboxes.create_version(...) call in "
-            f"the fixture smoke, found {len(calls)}",
+            2,
+            "expected exactly two project.toolboxes.create_version(...) calls in "
+            "the fixture smoke (MCP-source version for FoundryToolbox, then a "
+            f"Tool Search version for the KI-003 legacy consumer), found {len(calls)}",
+        )
+        self.assertEqual(
+            set(self._calls_by_tool_types()),
+            {
+                frozenset({"MCPToolboxTool"}),
+                frozenset({"ToolSearchToolboxTool", "CodeInterpreterToolboxTool"}),
+            },
+        )
+
+    def test_mcp_source_version_uses_learn_server_label(self) -> None:
+        call = self._calls_by_tool_types()[frozenset({"MCPToolboxTool"})]
+        (tool,) = _tools_list_elements(call)
+        self.assertEqual(_const_str(_keyword_value(tool, "server_label")), "learn")
+        self.assertEqual(
+            _const_str(_keyword_value(tool, "server_url")),
+            "https://learn.microsoft.com/api/mcp",
         )
 
     def test_both_stable_tools_have_distinct_non_empty_names(self) -> None:
-        call = _create_version_calls(self.tree)[0]
+        call = self._calls_by_tool_types()[
+            frozenset({"ToolSearchToolboxTool", "CodeInterpreterToolboxTool"})
+        ]
         tools = _tools_list_elements(call)
         by_type = {}
         for tool in tools:
             type_name = _call_dotted_name(tool)
             by_type.setdefault(type_name, []).append(tool)
-
-        self.assertEqual(
-            set(by_type),
-            {"ToolSearchToolboxTool", "CodeInterpreterToolboxTool"},
-            "the fixture must construct exactly a Tool Search + Code Interpreter "
-            f"payload, found tool types {sorted(by_type)}",
-        )
 
         names: dict[str, str] = {}
         for type_name in ("ToolSearchToolboxTool", "CodeInterpreterToolboxTool"):
@@ -1338,9 +1358,28 @@ class FoundryToolboxFixtureIdentifierContractTests(unittest.TestCase):
             "names collide on the 'unique identifiers' requirement too",
         )
 
+    def test_tool_search_version_is_consumed_by_legacy_reference_not_foundry_toolbox(self) -> None:
+        source = _extract_python_smoke()
+        self.assertIn(
+            "from references.python.tool_search_legacy import tool_search_toolbox",
+            source,
+        )
+        functions = {
+            node.name: node
+            for node in ast.walk(self.tree)
+            if isinstance(node, ast.AsyncFunctionDef)
+        }
+        search_src = ast.unparse(functions["verify_tool_search"])
+        self.assertIn("tool_search_toolbox(", search_src)
+        self.assertNotIn("FoundryToolbox", search_src)
+        self.assertIn("FoundryToolbox(", ast.unparse(functions["verify_mcp_source"]))
+
     def test_no_tool_in_the_live_payload_is_left_unnamed(self) -> None:
-        call = _create_version_calls(self.tree)[0]
-        tools = _tools_list_elements(call)
+        tools = [
+            tool
+            for call in _create_version_calls(self.tree)
+            for tool in _tools_list_elements(call)
+        ]
         unnamed = [t for t in tools if _tool_identifier(t) is None]
         self.assertEqual(
             unnamed,
