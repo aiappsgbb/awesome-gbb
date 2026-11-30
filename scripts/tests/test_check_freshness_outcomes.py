@@ -68,11 +68,12 @@ class FreshnessOutcomesTest(unittest.TestCase):
             "body": "previous evidence", "labels": [{"name": "freshness"}],
         }
 
-    def close(self, verified, signals=None, dry_run=False):
+    def close(self, verified, signals=None, dry_run=False, catalog=None):
         return CF.close_resolved_issues(
             skills_with_signals=signals or set(), verified_skills=verified,
             repo="example/catalog", gh_token="test-only",
             labels=["freshness"], dry_run=dry_run, execution_mode="copilot",
+            catalog_skills=catalog,
         )
 
     def upsert(self, signal, mode):
@@ -228,13 +229,48 @@ class FreshnessOutcomesTest(unittest.TestCase):
             self.assertTrue(self.close({"example-skill"}, {"example-skill"}))
         CF.requests.patch.assert_not_called()
 
-    def test_fully_checked_issue_closes_preserving_evidence(self):
+    def test_fully_checked_issue_closes_with_evidence_comment(self):
         with patch.object(CF.requests, "get", return_value=response({"items": [self.issue()]})), \
+             patch.object(CF.requests, "post", return_value=response({})) as comment, \
              patch.object(CF.requests, "patch", return_value=response({})) as update:
-            self.assertTrue(self.close({"example-skill"}))
-        body = update.call_args.kwargs["json"]["body"]
-        self.assertIn("previous evidence", body)
-        self.assertIn("not live skill validation", body)
+            self.assertTrue(self.close({"example-skill"}, catalog={"example-skill"}))
+        self.assertTrue(comment.call_args.args[0].endswith("/issues/1/comments"))
+        text = comment.call_args.kwargs["json"]["body"]
+        self.assertIn("zero findings", text)
+        self.assertIn("not live skill validation", text)
+        payload = update.call_args.kwargs["json"]
+        self.assertNotIn("body", payload)  # original evidence in the body is untouched
+        self.assertEqual(payload["state_reason"], "completed")
+
+    def test_retired_skill_issue_closes_as_not_planned(self):
+        with patch.object(CF.requests, "get", return_value=response({"items": [self.issue("old-skill")]})), \
+             patch.object(CF.requests, "post", return_value=response({})) as comment, \
+             patch.object(CF.requests, "patch", return_value=response({})) as update:
+            self.assertTrue(self.close(set(), catalog={"example-skill"}))
+        self.assertIn("skills/old-skill/SKILL.md` no longer exists", comment.call_args.kwargs["json"]["body"])
+        self.assertEqual(update.call_args.kwargs["json"]["state_reason"], "not_planned")
+
+    def test_existing_skill_without_pin_is_not_retired(self):
+        with patch.object(CF.requests, "get", return_value=response({"items": [self.issue()]})):
+            self.assertTrue(self.close(set(), catalog={"example-skill"}))
+        CF.requests.post.assert_not_called()
+        CF.requests.patch.assert_not_called()
+
+    def test_empty_catalog_never_retires(self):
+        with patch.object(CF.requests, "get", return_value=response({"items": [self.issue("old-skill")]})):
+            self.assertTrue(self.close(set(), catalog=set()))
+        CF.requests.patch.assert_not_called()
+
+    def test_retired_skill_with_remaining_signal_stays_open(self):
+        with patch.object(CF.requests, "get", return_value=response({"items": [self.issue("old-skill")]})):
+            self.assertTrue(self.close(set(), signals={"old-skill"}, catalog={"example-skill"}))
+        CF.requests.patch.assert_not_called()
+
+    def test_comment_failure_keeps_issue_open(self):
+        with patch.object(CF.requests, "get", return_value=response({"items": [self.issue("old-skill")]})), \
+             patch.object(CF.requests, "post", return_value=response({}, 403)):
+            self.assertFalse(self.close(set(), catalog={"example-skill"}))
+        CF.requests.patch.assert_not_called()
 
     def test_autoclose_search_failure_returns_failure(self):
         cases = [
