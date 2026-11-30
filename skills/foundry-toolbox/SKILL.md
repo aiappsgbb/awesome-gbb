@@ -18,8 +18,8 @@ description: >
   KB-only RAG (use foundry-iq-agent-integration), generic hosted-agent runtime (use
   foundry-hosted-agents), cross-resource models (use foundry-cross-resource).
 metadata:
-  version: "2.4.1"
-  validated: 2026-08-04
+  version: "2.5.0"
+  validated: 2026-11-30
 ---
 
 # Microsoft Foundry Toolbox GA - Reference Guide
@@ -48,7 +48,7 @@ terms even though the parent Toolbox resource is GA.
 | Tool Search | **Stable Toolbox capability** | `ToolSearchToolboxTool`; returns `tool_search` + `call_tool` |
 | Skills in Toolboxes | **Preview** | Opt in explicitly; no SLA |
 | Prompt Agent consumption of a Toolbox | **Preview integration** | MCP bridge; GA management and Tool Search do not make this integration GA |
-| `agent_framework_foundry_hosting.FoundryToolbox` | **Prerelease client package** | High-level consumer for the GA Toolbox MCP endpoint |
+| `agent_framework_foundry_hosting.FoundryToolbox` | **Prerelease client package** | High-level consumer for the GA Toolbox MCP endpoint; Tool Search versions use the KI-003 legacy-mode consumer |
 | `microsoft.foundry` azd bundle `1.0.0-beta.1` | **Beta client bundle** | Recommended CLI install; currently bundles Toolbox component `azure.ai.toolboxes` `1.0.0-beta.2` |
 
 Do not infer a subfeature's status from the Toolbox resource's GA status. A
@@ -87,7 +87,8 @@ Every request:
   No preview feature header
 
 Consumers:
-  Hosted MAF -> FoundryToolbox
+  Hosted MAF -> FoundryToolbox (versions without Tool Search)
+  Hosted MAF, Tool Search version -> legacy-mode MCP 2 session (KI-003)
   Direct non-Toolbox MCP -> MCPStreamableHTTPTool
   LangGraph / other frameworks -> authenticated Streamable HTTP MCP client
   Prompt Agent Tool Search -> MCPTool bridge
@@ -101,13 +102,16 @@ is not itself an Agent `tools[].type`. Use the consumer that matches the host:
 | Host | Toolbox consumer | Status |
 |---|---|---|
 | Hosted Microsoft Agent Framework code | `FoundryToolbox` in the Agent `tools` list | GA Toolbox path through a prerelease hosting wrapper |
+| Hosted MAF code, Tool Search version | `MCPStreamableHTTPTool` over a legacy-mode MCP 2 `Client` ([§ Tool Search](#tool-search)) | Workaround for open KI-003 |
 | LangGraph or another code framework | Its authenticated Streamable HTTP MCP client | Framework-specific |
 | Prompt Agent | `MCPTool` pointing at the Toolbox endpoint with Tool Search enabled | Preview integration of GA Tool Search |
 
 Do not invent `tools=[{"type": "toolbox"}]`; that Agent tool type does not
 exist. A Prompt Agent can use the documented Tool Search bridge, where the
 Toolbox endpoint exposes `tool_search`, `call_tool` and pinned tools. For existing hosted
-production composition, use `FoundryToolbox` in code.
+production composition, use `FoundryToolbox` in code for versions without Tool
+Search, and the legacy-mode consumer in [§ Tool Search](#tool-search) for Tool
+Search versions until KI-003 closes.
 
 ## When to use Toolbox vs alternatives
 
@@ -178,7 +182,7 @@ The GA request shape is:
 | MCP API version | `?api-version=v1` |
 | Preview feature header | **None** |
 
-`azure-ai-projects` 2.4.0 and `FoundryToolbox` apply this contract without
+`azure-ai-projects` 2.11.0 and `FoundryToolbox` apply this contract without
 `Foundry-Features: Toolboxes=V1Preview`. Remove that header when migrating
 preview-era clients; do not make correctness depend on a retired feature gate.
 
@@ -192,7 +196,7 @@ preview-era clients; do not make correctness depend on a retired feature gate.
 | Generic `MCPTool`, `WebSearchTool`, `AzureAISearchTool` | `MCPToolboxTool`, `WebSearchToolboxTool`, `AzureAISearchToolboxTool` |
 | `Foundry-Features: Toolboxes=V1Preview` | Remove the feature header |
 | `AzureAIToolbox` | `agent_framework_foundry_hosting.FoundryToolbox` |
-| `create_toolbox_version(...)` in stale examples | `create_version(...)` in SDK 2.4.0 |
+| `create_toolbox_version(...)` in stale examples | `create_version(...)` (SDK 2.4.0 and later) |
 
 This table is the only place presenting obsolete APIs as migration mapping;
 status/troubleshooting may name retired header, but fenced canonical code must
@@ -241,10 +245,13 @@ Playground, multi-user and lifecycle acceptance gaps are documented separately.
 
 ## Low-level MCP compatibility notes
 
-`FoundryToolbox` is the canonical MAF consumer. On MAF 1.13 it handles
+`FoundryToolbox` is the canonical MAF consumer. On MAF 1.26 with
+`agent-framework-foundry-hosting==1.0.0b261112` and MCP 2 it handles
 per-request Entra authorization, defaults `load_prompts=False`, treats MCP
 method-not-found from `ping` as a supported server capability boundary, and
-owns connection cleanup.
+owns connection cleanup. With MCP 2 the MAF MCP tool can emit
+`MCPDeprecationWarning: ping is removed as of 2026-07-28`; it is a warning,
+not a connection failure.
 
 Custom MCP clients still need these protocol rules:
 
@@ -328,14 +335,19 @@ with (
 `update`, `get_version`, `list_versions`, `delete_version`; stable management
 does not require `allow_preview=True`.
 
-> **Current API matrix (validated 2026-08-04):**
+> **Current API matrix (validated 2026-11-30):**
 >
 > | Package | Supported line |
 > |---|---|
-> | `azure-ai-projects` | `~=2.4.0` |
-> | `agent-framework` | `~=1.13.0` |
-> | `agent-framework-foundry-hosting` | `==1.0.0b260730` |
-> | `mcp` | `~=1.29.0` (`<2` until KI-002 closes) |
+> | `azure-ai-projects` | `~=2.11.0` |
+> | `agent-framework` | `~=1.26.0` |
+> | `agent-framework-foundry-hosting` | `==1.0.0b261112` |
+> | `mcp` | `~=2.3.0` (hosting requires `mcp>=2.2.0,<3`) |
+>
+> KI-002 is closed: earlier hosting prereleases (`1.0.0b260730`) required
+> `mcp<2`, so environments with `FoundryToolbox` were held on MCP 1.29.
+> `1.0.0b261112` requires MCP 2 and `agent-framework-core>=1.25`; do not keep
+> an MCP 1.x hold in an environment that installs the hosting package.
 
 The first call creates the toolbox AND version `1`, auto-promoted to
 default. Subsequent calls create new versions that stay un-promoted
@@ -360,6 +372,12 @@ consumer for hosted MAF agents. It:
 > [`references/python/toolbox_wiring.py`](references/python/toolbox_wiring.py).
 > Do not redefine it inline. Pass the resulting `FoundryToolbox` directly in
 > the Agent's `tools` list.
+
+> **KI-003 (open):** on MAF 1.26 / `agent-framework-foundry-hosting==1.0.0b261112`
+> / MCP 2.3, `FoundryToolbox` cannot connect to a Toolbox version that contains
+> `ToolSearchToolboxTool`. Use `FoundryToolbox` for versions without Tool Search;
+> for Tool Search versions use the legacy-mode consumer in
+> [§ Tool Search](#tool-search).
 
 ### Pattern B - direct non-Toolbox MCP
 
@@ -526,17 +544,18 @@ MCP client. Use the **versioned endpoint** to validate before promoting:
 import asyncio
 import os
 
+import httpx2
 from azure.identity import DefaultAzureCredential
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 
 async def verify(url: str, headers: dict[str, str]) -> None:
-    async with streamablehttp_client(
-        url,
-        headers=headers,
-    ) as (read, write, _):
-        async with ClientSession(read, write) as session:
+    async with httpx2.AsyncClient(headers=headers) as http_client:
+        async with (
+            streamable_http_client(url, http_client=http_client) as (read, write),
+            ClientSession(read, write) as session,
+        ):
             await session.initialize()
             tools_result = await session.list_tools()
             print(f"Tools found: {len(tools_result.tools)}")
@@ -776,6 +795,30 @@ When Tool Search is enabled, the initial tool list exposes `tool_search`,
 call the discovered tool by its exact returned name. This Toolbox mechanism
 is distinct from request-scoped deferred-tool search in the Responses API.
 
+### Consume a Tool Search version from MAF (KI-003 workaround)
+
+Do not point `FoundryToolbox` at a Toolbox version that contains
+`ToolSearchToolboxTool` on the current stack (`agent-framework` 1.26.0,
+`agent-framework-foundry-hosting==1.0.0b261112`, `mcp` 2.3.0). It negotiates
+MCP 2026-07-28 and fails with `ListToolsResult` validation errors: `cacheScope`,
+`resultType` and `ttlMs` are missing from the Tool Search `tools/list` result.
+Toolbox versions without Tool Search return those fields and keep using
+`FoundryToolbox`.
+
+> **MUST:** for Tool Search versions use
+> [`references/python/tool_search_legacy.py`](references/python/tool_search_legacy.py)
+> (`tool_search_toolbox`). It wraps `MCPStreamableHTTPTool` around
+> `mcp.Client(..., mode="legacy")`, which negotiates 2025-11-25 and lists
+> `tool_search` and `call_tool`. Do not redefine it inline.
+
+The workaround loses two `FoundryToolbox` behaviors: per-request forwarding of
+the hosted `x-agent-foundry-call-id` and rebinding the session to the caller
+identity. It sends a fresh `https://ai.azure.com/.default` token from one
+credential on every request; do not use it where per-caller identity
+rebinding is required. Re-test Tool Search through `FoundryToolbox` whenever
+the pinned `agent-framework-foundry-hosting` or `mcp` package drifts, and
+return to `FoundryToolbox` once that passes.
+
 Search uses **BM25**, indexing names, descriptions and parameter information.
 `tool_search` takes `query` and optional `limit` (default 5, maximum 10).
 `tool_configs` belongs on each underlying Toolbox tool entry, not the search
@@ -848,7 +891,8 @@ with DefaultAzureCredential() as credential:
 ```
 
 Do not copy that static-token bridge into long-running hosted MAF agents. Use
-`FoundryToolbox` there so each outbound request obtains a fresh token.
+`FoundryToolbox` there so each outbound request obtains a fresh token, or the
+KI-003 legacy-mode consumer for Tool Search versions.
 
 ---
 
@@ -1000,7 +1044,7 @@ PUT /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.CognitiveServic
 }
 ```
 
-> **SDK split ownership:** `azure-ai-projects` 2.4.0 provides writable
+> **SDK split ownership:** `azure-ai-projects` 2.11.0 provides writable
 > `project.toolboxes`, while `project.connections` remains read-only for
 > project connection discovery. Provision new `RemoteTool` connections with
 > Bicep or the documented ARM connection API, then reference the connection
@@ -1188,13 +1232,17 @@ responsibility — the MCP endpoint does NOT block `tools/call`** based on
 this flag.
 
 ```python
+import httpx2
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 
 async def fetch_approval_map(endpoint, headers):
-    async with streamablehttp_client(endpoint, headers=headers) as (read, write, _):
-        async with ClientSession(read, write) as session:
+    async with httpx2.AsyncClient(headers=headers) as http_client:
+        async with (
+            streamable_http_client(endpoint, http_client=http_client) as (read, write),
+            ClientSession(read, write) as session,
+        ):
             await session.initialize()
             result = await session.list_tools()
     approval_map = {}
@@ -1259,9 +1307,9 @@ on 1.0.
 GA A2A model and Tool Search configuration. Install
 [`tests/requirements-management.txt`](tests/requirements-management.txt) only
 in a separate management environment. It caps `azure-ai-projects~=2.6.1`;
-A2A models first appeared in 2.5.0. That SDK line requires OpenAI 3, so do
-not inject it into the existing SDK 2.4 / MAF 1.13 / hosting environment.
-The upstream pin and canonical hosted wiring remain unchanged.
+A2A models first appeared in 2.5.0. Keep that management cap separate from
+the hosted SDK 2.11 / MAF 1.26 / hosting environment; do not mix the two pin
+sets in one environment.
 
 Reference an already-approved `RemoteA2A` connection. For a Foundry peer its
 target is the agent's `/endpoint/protocols/a2a` base path, not the agent-card
@@ -1351,6 +1399,7 @@ Sources: [A2A protocol/version contract](https://learn.microsoft.com/azure/found
 | Standalone `azd ai toolbox` command reports no project context | Component-only install or no active Foundry project | Install pinned `microsoft.foundry`, then run `azd ai project set "$FOUNDRY_PROJECT_ENDPOINT" --no-prompt`; inspect with `azd ai project show` |
 | `FoundryToolbox` cannot resolve its endpoint | Neither `TOOLBOX_ENDPOINT` nor `FOUNDRY_PROJECT_ENDPOINT` + `TOOLBOX_NAME` is set | Set the versioned Toolbox MCP URL or both fallback variables |
 | Only `tool_search` and `call_tool` are listed | Tool Search is active | Search first, then call the discovered tool |
+| `FoundryToolbox` fails to enter: `ListToolsResult` missing `cacheScope`, `resultType`, `ttlMs` | KI-003: Tool Search version consumed over MCP 2026-07-28 | Use `tool_search_legacy.py` for Tool Search versions; keep `FoundryToolbox` for the rest |
 | `tools/list` returns 0 tools (MCP / A2A) | Bad connection creds, missing `audience`, MI lacks RBAC | Verify `project_connection_id` exists; `UserEntraToken` / `AgenticIdentity` need `audience`; check RBAC on target |
 | `tools/list` returns 0 tools (OpenAPI) | Malformed OpenAPI spec | Validate spec is OpenAPI 3.0 / 3.1 with `paths`, `operationId`, parameter schemas |
 | `tools/list` returns 0 tools (built-in) | Toolbox not provisioned yet, or tool unsupported in region | Wait 10s and retry; check region compatibility table |
@@ -1378,6 +1427,12 @@ Sources: [A2A protocol/version contract](https://learn.microsoft.com/azure/found
 ---
 
 ## Catalog history
+
+- `2.5.0` - MAF 1.26 / `agent-framework-foundry-hosting==1.0.0b261112` /
+  MCP 2.3 / `azure-ai-projects` 2.11.0. Lifts the MCP 1.x hold (KI-002 closed),
+  adds the open KI-003 legacy-mode consumer for Tool Search versions, moves raw
+  MCP clients to `streamable_http_client(url, http_client=...)` and makes
+  `extract_mcp_text` accept `CallToolResult` objects.
 
 - `2.3.0` - additive isolated A2A 1.0 management, typed Tool Search tuning,
   current private-network support and explicit Prompt integration preview
