@@ -96,31 +96,32 @@ Use [the current retention and residency requirements][caching].
 
 **What the repository actually constrains.** The
 [canonical dependency file](python/pyproject.toml) specifies
-`agent-framework-core~=1.14.0`, `agent-framework-foundry~=1.11.0`,
-`agent-framework-foundry-hosting==1.0.0b260813`, and
-`azure-ai-projects~=2.3.0`, alongside exact Agent Server betas and the other
+`agent-framework-core~=1.26.0`, `agent-framework-foundry~=1.16.2`,
+`agent-framework-foundry-hosting==1.0.0b261112`, and
+`azure-ai-projects~=2.11.0`, alongside the GA Agent Server pins and the other
 documented dependencies. These are a coherent hosted-runtime cohort, not
 a declaration of support for the latest caching API.
 
-Public package metadata/source inspection (no install or execution) found:
+Package metadata and installed-source inspection of that cohort
+(2026-11-30, no model call exercising caching) found:
 
-- [Foundry 1.11.0][foundry-release] delegates Responses handling to
-  `RawOpenAIChatClient` and requires `agent-framework-openai>=1.10.0,<2`.
+- [Foundry 1.16.2][foundry-release] delegates Responses handling to
+  `RawOpenAIChatClient` and requires `agent-framework-openai>=1.18.0,<2`.
   The skill does not directly pin that transitive package or `openai`.
-- [OpenAI integration 1.10.0][openai-release], the declared minimum, exposes
-  `prompt_cache_key`/`prompt_cache_retention` and maps cache reads, but lacks
-  the new explicit-breakpoint transport and cache-write mapping. Its
-  `openai>=1.99.0,<3` bound does not itself ensure a sufficiently new SDK.
-  This is a lower-bound inspection, **not** a claim about the versions
-  resolved in an existing container.
-- [Current MAF OpenAI documentation][openai-docs] describes
-  `Content.additional_properties["prompt_cache_breakpoint"]` and normalized
-  cache usage. In the [Responses client source][main-client] at `main`
-  snapshot `5391d56de5799a97a6b2891879961880bf38853c`, serialization attaches
-  supported content markers and maps cache reads/writes. The source requires
-  `openai>=2.45.0` for `prompt_cache_options`. This is upstream source
-  evidence, **not** a new pin, a sufficient end-to-end requirement, or
-  proof that the skill's pinned cohort supports the feature.
+- [OpenAI integration 1.18.2][openai-release] exposes
+  `prompt_cache_key`/`prompt_cache_retention`/`prompt_cache_options`,
+  serializes `Content.additional_properties["prompt_cache_breakpoint"]`
+  markers, and maps both cache reads and cache writes into usage details.
+  `prompt_cache_options` raises unless `openai>=2.45.0`, while the package
+  only declares `openai>=2.25.0,<4`, so the bound alone does not ensure the
+  option works; record the resolved `openai` version.
+- Earlier cohort (Foundry 1.11.0 / OpenAI integration 1.10.0 minimum, before
+  2026-11-30) exposed cache key/retention and cache-read mapping only. The
+  [MAF OpenAI documentation][openai-docs] describes the breakpoint and
+  normalized cache usage surface.
+
+This is source inspection, **not** proof that Foundry project routing,
+`gpt-*` deployments or usage reporting honour these options end to end.
 
 Do not upgrade packages or force raw `extra_body` fields merely to make
 this guide appear executable. Record the actual resolved cohort and verify
@@ -207,6 +208,5 @@ telemetry ownership; no new instrumentation runtime is introduced here.
 [middleware]: https://learn.microsoft.com/agent-framework/agents/middleware?pivots=programming-language-python
 [caching]: https://learn.microsoft.com/azure/foundry/openai/how-to/prompt-caching
 [openai-docs]: https://learn.microsoft.com/agent-framework/integrations/by-component/model-providers/openai?pivots=programming-language-python
-[main-client]: https://github.com/microsoft/agent-framework/blob/5391d56de5799a97a6b2891879961880bf38853c/python/packages/openai/agent_framework_openai/_chat_client.py
-[foundry-release]: https://pypi.org/project/agent-framework-foundry/1.11.0/
-[openai-release]: https://pypi.org/project/agent-framework-openai/1.10.0/
+[foundry-release]: https://pypi.org/project/agent-framework-foundry/1.16.2/
+[openai-release]: https://pypi.org/project/agent-framework-openai/1.18.2/

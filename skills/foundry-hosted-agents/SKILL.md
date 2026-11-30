@@ -2,7 +2,7 @@
 name: foundry-hosted-agents
 description: >
   Deploy/manage Foundry hosted agents: container deploy via unified
-  azure.yaml is GA; source-code --deploy-mode code is preview. MAF 1.14
+  azure.yaml is GA; source-code --deploy-mode code is preview. MAF 1.26
   current, azd ext install microsoft.foundry. USE FOR: deploy foundry agent, hosted agent,
   container agent, azure.yaml, azd ai agent, microsoft.foundry, MAF,
   FoundryChatClient, ResponsesHostServer, ACR push, batch eval, agent
@@ -18,7 +18,7 @@ description: >
   continuous eval (use foundry-evals), Routines (use foundry-routines),
   A2A wiring (use foundry-toolbox).
 metadata:
-  version: "3.1.2"
+  version: "3.2.0"
 ---
 
 # Microsoft Foundry Hosted Agents — Reference Guide
@@ -30,17 +30,18 @@ surface — see [§ Preview appendix: source-code deploy](#preview-appendix-sour
 for that path in isolation. Covers the `Agent` + `FoundryChatClient` +
 `ResponsesHostServer` (MAF) variant exclusively.
 
-> **✅ Core 1.14.0 is the current dependency stack.** Use the canonical pins in
-> this skill (`agent-framework-core~=1.14.0`, `agent-framework-foundry~=1.11.0`,
-> `agent-framework-foundry-hosting==1.0.0b260813`) for new hosted-agent work and
-> refreshes.
+> **✅ Core 1.26.0 + MCP 2 is the current dependency stack.** Use the canonical
+> pins in this skill (`agent-framework-core~=1.26.0`, `agent-framework-foundry~=1.16.2`,
+> `agent-framework-foundry-hosting==1.0.0b261112`, `mcp~=2.3.0`) for new hosted-agent
+> work and refreshes. Hosting `b261112` requires core `>=1.25` and `mcp>=2.2`, so these
+> packages move together — see [§ Dependencies](#dependencies-pyprojecttoml).
 >
 > `MAF 1.8.0` matters here only as the historical feature boundary where the
 > caller-side `agent_framework.foundry.FoundryAgent(timeout=...)` knob landed
 > (overrides the OpenAI-SDK 5s connect / 600s total defaults) — see
 > [§ MAF 1.8.0 update](#maf-180-update-june-2026).
 >
-> If you are still on 1.3.x, upgrade directly to current 1.14.0 and absorb the
+> If you are still on 1.3.x, upgrade directly to current 1.26.0 and absorb the
 > 1.4.0 breaking changes below plus the 1.6.0 telemetry bundling and the 1.8.0
 > timeout knob in one pass.
 
@@ -160,7 +161,7 @@ other runtime/tooling combinations.
 
 > **Historical boundary only.** The pins below are preserved for the
 > original 1.4.0 cutover. If you are still on 1.3.x today, do **not** copy
-> these historical 1.4 pins — use the current canonical 1.14 stack in
+> these historical 1.4 pins — use the current canonical 1.26 stack in
 > [`references/python/pyproject.toml`](references/python/pyproject.toml),
 > which already incorporates the 1.4 breaking changes, the 1.6 telemetry
 > update, and the 1.8 timeout correction.
@@ -445,7 +446,7 @@ sed -i.bak 's/"agent-framework-foundry-hosting[^"]*"/"agent-framework-foundry-ho
 
 Historical note: this recipe used an exact alpha pin because PEP 440
 compatible-release syntax could drift to a later pre-release. It is not
-current guidance; current operators must use the exact beta `agent-framework-foundry-hosting==1.0.0b260813`
+current guidance; current operators must use the exact beta `agent-framework-foundry-hosting==1.0.0b261112`
 from the canonical
 [`references/python/pyproject.toml`](references/python/pyproject.toml).
 
@@ -1213,52 +1214,49 @@ You have a `save_report` tool for generating downloadable files:
 > **🔴 DO NOT** install the `agent-framework` meta-package with `>=` or let
 > this stack float transitively. Pin the direct consumer set:
 > ```
-> agent-framework-core~=1.14.0
-> agent-framework-foundry~=1.11.0
-> agent-framework-foundry-hosting==1.0.0b260813
+> agent-framework-core~=1.26.0
+> agent-framework-foundry~=1.16.2
+> agent-framework-foundry-hosting==1.0.0b261112
 > azure-ai-agentserver-core~=2.3.0
 > azure-ai-agentserver-responses~=2.4.0
 > azure-ai-agentserver-invocations~=1.3.0
-> azure-ai-projects~=2.3.0
-> azure-identity~=1.25.3
-> mcp~=1.29.0
+> azure-ai-projects~=2.11.0
+> azure-identity~=1.27.0
+> mcp~=2.3.0
 > python-dotenv~=1.2.2
 > ```
-> `agent-framework-foundry~=1.11.0` requires
-> `azure-ai-projects>=2.2,<2.4`, so this hosted-agent stack deliberately
-> pins `azure-ai-projects~=2.3.0` as a direct dependency. Do not
-> independently bump one package. The hosting package is the current beta
-> pre-release and stays pinned exact at `==1.0.0b260813`; MCP remains on
-> `~=1.29.0` because hosting still requires `mcp<2`. Hosting `b260813`
-> accepts Agent Server Responses/Core `>=2.1.0b1,<3` and Invocations
-> `>=1.1.0b1,<2`; the GA train Responses `2.4.0` / Core `2.3.0` / Invocations
-> `1.3.0` sits inside those ranges and was validated with it on 2026-11-29, so
-> the earlier `2.1.0b1` / `1.1.0b1` beta pins are no longer needed. Pin all three
-> Agent Server packages directly with `~=` so the validated train stays explicit
-> instead of floating transitively. Do not globally switch uv to
-> `prerelease = "allow"`; that can pull unrelated prereleases inside otherwise
-> bounded dependency windows.
+> These packages move as one family. Hosting `b261112` requires
+> `agent-framework-core>=1.25,<2` and `mcp>=2.2,<3`, so the hosting adapter,
+> Agent Framework and MCP cannot be bumped independently: a newer hosting beta
+> on core 1.14 / MCP 1.29 does not resolve. `agent-framework-foundry~=1.16.2`
+> requires `azure-ai-projects>=2.2,<3`, which lifted the former `<2.4` hold;
+> the stack pins `azure-ai-projects~=2.11.0` directly so the validated line
+> stays explicit. The hosting package is a beta pre-release and stays pinned
+> exact at `==1.0.0b261112`. Hosting `b261112` accepts Agent Server Core
+> `>=2.1.0,<3`, Responses `>=2.2.0b1,<3` and Invocations `>=1.1.0,<2`; the GA
+> train Responses `2.4.0` / Core `2.3.0` / Invocations `1.3.0` sits inside
+> those ranges. Pin all three Agent Server packages directly with `~=` so the
+> validated train stays explicit instead of floating transitively. Do not
+> globally switch uv to `prerelease = "allow"`; that can pull unrelated
+> prereleases inside otherwise bounded dependency windows.
 
 > 🚨 **READ FIRST.** Five pyproject mistakes silently break this stack:
 >
-> 1. **`agent-framework>=1.14.0` meta-package** — non-deterministic transitive resolution; resolves differently across uv versions. **DO** pin `agent-framework-core` and `agent-framework-foundry` individually.
-> 2. **Transitive or beta Agent Server pins** — hosting `b260813` only declares floors on Agent Server core/responses `>=2.1.0b1` and invocations `>=1.1.0b1`, so leaving them transitive lets the train float with every Agent Server release. Pin the validated GA train `azure-ai-agentserver-core~=2.3.0`, `azure-ai-agentserver-responses~=2.4.0` (requires core `>=2.3.0`), and `azure-ai-agentserver-invocations~=1.3.0` directly. Do not go back to the `2.1.0b1` / `1.1.0b1` betas: they are superseded by GA releases inside the same hosting ranges.
-> 3. **`agent-framework-core[mcp]` extra** — that extra **does NOT exist**. `MCPStreamableHTTPTool` / `MCPSseTool` / `MCPStdioTool` are top-level exports of `agent_framework`; the bare `agent-framework-core~=1.14.0` pin already includes them. Writing `[mcp]` produces a uv warning but does NOT fail resolution, so the pyproject can ship looking "MCP-ready" while operators chase phantom problems.
-> 4. **Floating or transitive `azure-ai-projects`** — `agent-framework-foundry~=1.11.0` requires `azure-ai-projects>=2.2,<2.4`, and this skill depends on the stable `project.agents.update_details` surface available in `~=2.3.0`. Pin `azure-ai-projects~=2.3.0` directly in every hosted-agent `pyproject.toml`; do not bump it independently of the Foundry package.
-> 5. **Missing `mcp`** — `agent_framework_foundry_hosting._responses` imports `from mcp import McpError` at module-load time, so the container crashes at startup with `ModuleNotFoundError: No module named 'mcp'` even when no MCP tool is wired. The platform surfaces this as `session_not_ready` after a ~60 s timeout, so diagnosis cost is high. Pin `mcp~=1.29.0` in **every** hosted-agent `pyproject.toml` because the current beta hosting package still requires `mcp<2`.
+> 1. **`agent-framework>=1.26.0` meta-package** — non-deterministic transitive resolution; resolves differently across uv versions. **DO** pin `agent-framework-core` and `agent-framework-foundry` individually.
+> 2. **Transitive or beta Agent Server pins** — hosting `b261112` only declares floors on Agent Server core `>=2.1.0`, responses `>=2.2.0b1` and invocations `>=1.1.0`, so leaving them transitive lets the train float with every Agent Server release. Pin the validated GA train `azure-ai-agentserver-core~=2.3.0`, `azure-ai-agentserver-responses~=2.4.0` (requires core `>=2.3.0`), and `azure-ai-agentserver-invocations~=1.3.0` directly. Do not go back to the `2.1.0b1` / `1.1.0b1` betas: they are superseded by GA releases inside the same hosting ranges.
+> 3. **`agent-framework-core[mcp]` extra** — that extra **does NOT exist** (core 1.26.0 defines only `[all]`). `MCPStreamableHTTPTool` / `MCPSseTool` / `MCPStdioTool` are top-level exports of `agent_framework`; the bare `agent-framework-core~=1.26.0` pin plus the direct `mcp` pin already cover them. Writing `[mcp]` produces a uv warning but does NOT fail resolution, so the pyproject can ship looking "MCP-ready" while operators chase phantom problems.
+> 4. **Floating or transitive `azure-ai-projects`** — this skill depends on the stable `project.agents.update_details` surface. Pin `azure-ai-projects~=2.11.0` directly in every hosted-agent `pyproject.toml`; `agent-framework-foundry` 1.16.2 accepts `>=2.2,<3`, so a transitive resolution would float across every 2.x minor.
+> 5. **Missing or mismatched `mcp`** — `agent_framework_foundry_hosting._responses` imports `from mcp import MCPError` at module-load time (the MCP 2 name; MCP 1.x `McpError` no longer exists). A stale `mcp~=1.29.0` line makes the stack unresolvable with hosting `b261112`, and code that still imports `McpError` crashes at startup. The platform surfaces startup crashes as `session_not_ready` after a ~60 s timeout, so diagnosis cost is high. Pin `mcp~=2.3.0` in **every** hosted-agent `pyproject.toml`.
 
-> **MUST:** Copy verbatim from [`references/python/pyproject.toml`](references/python/pyproject.toml). Do NOT redefine inline — the validator enforces single-source-of-truth. That file pins `agent-framework-core~=1.14.0`, `agent-framework-foundry~=1.11.0`, the beta hosting at exact `==1.0.0b260813`, GA Agent Server core `~=2.3.0`, responses `~=2.4.0` and invocations `~=1.3.0`, direct `azure-ai-projects~=2.3.0` (because Foundry 1.11.0 requires `>=2.2,<2.4`), `azure-identity~=1.25.3`, `mcp~=1.29.0` (mandatory — hosting still requires `mcp<2`), and `python-dotenv~=1.2.2`. The header comment captures the five pitfalls (meta-package, transitive or beta Agent Server pins, phantom `[mcp]` extra, floating `azure-ai-projects`, missing `mcp`) the file prevents.
+> **MUST:** Copy verbatim from [`references/python/pyproject.toml`](references/python/pyproject.toml). Do NOT redefine inline — the validator enforces single-source-of-truth. That file pins `agent-framework-core~=1.26.0`, `agent-framework-foundry~=1.16.2`, the beta hosting at exact `==1.0.0b261112`, GA Agent Server core `~=2.3.0`, responses `~=2.4.0` and invocations `~=1.3.0`, direct `azure-ai-projects~=2.11.0`, `azure-identity~=1.27.0`, `mcp~=2.3.0` (mandatory — hosting requires `mcp>=2.2,<3`), and `python-dotenv~=1.2.2`. The header comment captures the five pitfalls (meta-package, transitive or beta Agent Server pins, phantom `[mcp]` extra, floating `azure-ai-projects`, missing `mcp`) the file prevents.
 
-**Do NOT use `agent-framework>=1.14.0` as a meta-package.** The meta-package's transitive
-resolution is non-deterministic across uv versions. Pin `agent-framework-core~=1.14.0`,
-`agent-framework-foundry~=1.11.0`, and direct `azure-ai-projects~=2.3.0` instead. Do not
-independently bump the Foundry and Projects packages: `agent-framework-foundry~=1.11.0`
-requires `azure-ai-projects>=2.2,<2.4`, and this skill uses the stable 2.3 line for
-`project.agents.update_details`. Pin the beta hosting package by exact version
-`==1.0.0b260813` — pre-release cap math doesn't survive across beta boundaries, so `~=`
-would silently jump to a later beta (this is a recurring policy bug in this skill's own
-pin-validation script — see [`references/upstream-pin.md`](references/upstream-pin.md)
-for the fix).
+**Do NOT use `agent-framework>=1.26.0` as a meta-package.** The meta-package's transitive
+resolution is non-deterministic across uv versions. Pin `agent-framework-core~=1.26.0`,
+`agent-framework-foundry~=1.16.2`, and direct `azure-ai-projects~=2.11.0` instead. Pin the
+beta hosting package by exact version `==1.0.0b261112` — pre-release cap math doesn't
+survive across beta boundaries, so `~=` would silently jump to a later beta (this is a
+recurring policy bug in this skill's own pin-validation script — see
+[`references/upstream-pin.md`](references/upstream-pin.md) for the fix).
 
 **Simplified deps.** The hosting package bundles `microsoft-opentelemetry`
 which transitively pulls ALL OTel instrumentors (openai-v2, agents-v2, httpx, logging,
@@ -1268,50 +1266,46 @@ lines from your pyproject — they are now transitive and declaring them explici
 version conflicts.
 
 **Mandatory adjacent rules** (lessons from dependency-resolution retrospectives):
+- **Move the family together.** Hosting `b261112` needs core `>=1.25` and MCP `>=2.2`;
+  `agent-framework-openai` 1.18 (pulled by Foundry 1.16) needs core `>=1.26`. Refresh
+  core, Foundry, hosting and `mcp` in one change and re-run the local start plus one real
+  Responses call before deploying.
 - **Add** direct GA Agent Server pins: core `~=2.3.0`, responses `~=2.4.0`,
-  invocations `~=1.3.0`. Hosting only declares lower bounds (`>=2.1.0b1` /
-  `>=1.1.0b1`); the direct `~=` pins keep the validated GA train explicit and
-  admit only patch releases. The former `2.1.0b1` / `1.1.0b1` beta pins are
-  superseded (GA validated 2026-11-29).
-- **Add** explicit direct `azure-ai-projects~=2.3.0` — **mandatory**, not transitive. `agent-framework-foundry~=1.11.0`
-  requires `azure-ai-projects>=2.2,<2.4`, and this stack uses the stable 2.3 line for
-  `project.agents.update_details`. Do not let it float via transitive resolution or bump it
-  independently of the Foundry package.
-- **Add** explicit `mcp~=1.29.0` — **mandatory**, not conditional. `agent_framework_foundry_hosting._responses`
-  imports `from mcp import McpError` unconditionally (module-level), so the container crashes
-  at startup with `ModuleNotFoundError: No module named 'mcp'` even when the agent uses no MCP
-  tools. The platform surfaces this as `session_not_ready` after a ~60 s timeout (not as an
-  import error), so the diagnosis cost is high — pin `mcp` in **every** hosted-agent
-  `pyproject.toml`. Verified on `agent-framework-foundry-hosting==1.0.0b260813`; the current
-  beta hosting package still requires `mcp<2`.
+  invocations `~=1.3.0`. Hosting only declares lower bounds; the direct `~=` pins keep
+  the validated GA train explicit and admit only patch releases. The former
+  `2.1.0b1` / `1.1.0b1` beta pins are superseded (GA validated 2026-11-29).
+- **Add** explicit direct `azure-ai-projects~=2.11.0` — **mandatory**, not transitive.
+  This stack uses the stable `project.agents.update_details` surface. In 2.11.0
+  `project.beta` has no `agents` group and `azure.ai.projects.operations` no longer
+  exports `BetaAgentsOperations`; never reach for the removed preview patch path.
+- **Add** explicit `mcp~=2.3.0` — **mandatory**, not conditional. `agent_framework_foundry_hosting._responses`
+  imports `from mcp import MCPError` unconditionally (module-level). Pin `mcp` in
+  **every** hosted-agent `pyproject.toml`. Under MCP 2, MAF's MCP tool logs an
+  informational `MCPDeprecationWarning` for `send_ping`; it does not affect tool calls.
+  Verified on `agent-framework-foundry-hosting==1.0.0b261112` (2026-11-30).
 - **Do NOT write `agent-framework-core[mcp]`.** The `[mcp]` extra does NOT exist in
-  `agent-framework-core` (PEP 503 / `setup.cfg` of the published wheel has no
-  `[project.optional-dependencies] mcp = […]` entry). `MCPStreamableHTTPTool` /
-  `MCPSseTool` / `MCPStdioTool` are **top-level exports** of `agent_framework` — pin
-  `agent-framework-core~=1.14.0` (plain, no extras) and import them with
-  `from agent_framework import MCPStreamableHTTPTool`. Writing the non-existent extra
-  produces a uv warning but does **not** fail resolution, so a pyproject can ship looking
-  "MCP-ready" while actually missing nothing (the transports are already there) — but the
-  warning suggests something's wrong and operators chase the wrong thing.
+  `agent-framework-core` (1.26.0 publishes only the `[all]` extra). Pin
+  `agent-framework-core~=1.26.0` (plain, no extras) plus the direct `mcp` pin, and import
+  the transports with `from agent_framework import MCPStreamableHTTPTool`.
 - **Include** `[tool.setuptools] packages = []` for clean uv resolution.
 
 **`prerelease = "if-necessary-or-explicit"` is correct** — packages with explicit
-prerelease markers (e.g. `==1.0.0b260813`) resolve to prereleases; everything else
+prerelease markers (e.g. `==1.0.0b261112`) resolve to prereleases; everything else
 stays GA. Do NOT use `"allow"` — it can pull an unpinned beta `azure-identity`.
 
 ### Dependency Chain (verified on PyPI)
 
 | Package | Version | Type | Pulls in |
 |---------|---------|------|----------|
-| `agent-framework-core` | 1.14.0 | ✅ Stable | pydantic, opentelemetry-api (instrumentation enabled by default) |
-| `agent-framework-foundry` | 1.11.0 | ✅ Stable | core, openai, azure-ai-projects (`>=2.2,<2.4`) |
-| `agent-framework-foundry-hosting` | 1.0.0b260813 | ⚠️ Beta (pinned exact) | Accepts Agent Server core/responses `>=2.1.0b1,<3`, invocations `>=1.1.0b1,<2` |
+| `agent-framework-core` | 1.26.0 | ✅ Stable | pydantic, opentelemetry-api (instrumentation enabled by default) |
+| `agent-framework-foundry` | 1.16.2 | ✅ Stable | core `>=1.24`, `agent-framework-openai` `>=1.18`, azure-ai-projects (`>=2.2,<3`) |
+| `agent-framework-foundry-hosting` | 1.0.0b261112 | ⚠️ Beta (pinned exact) | Requires core `>=1.25,<2`, `mcp>=2.2,<3`; accepts Agent Server core `>=2.1.0,<3`, responses `>=2.2.0b1,<3`, invocations `>=1.1.0,<2` |
 | `azure-ai-agentserver-core` | 2.3.0 | ✅ GA (direct `~=`) | Replaces the 2.1.0b1 beta (validated 2026-11-29); pulls **microsoft-opentelemetry** (bundles all OTel instrumentors + exporters) |
 | `azure-ai-agentserver-responses` | 2.4.0 | ✅ GA (direct `~=`) | Hosted Responses protocol; requires core `>=2.3.0,<3`; replaces 2.1.0b1 |
 | `azure-ai-agentserver-invocations` | 1.3.0 | ✅ GA (direct `~=`) | Requires core `>=2.3.0,<3`; replaces 1.1.0b1 |
-| `azure-ai-projects` | 2.3.0 | ✅ Stable (direct pin) | Stable `project.agents.update_details`; deliberately held below 2.4 to stay aligned with `agent-framework-foundry` 1.11.0 |
-| `mcp` | 1.29.0 | ✅ Stable | **Required by every hosted agent** — `agent_framework_foundry_hosting._responses` imports `from mcp import McpError` unconditionally, even when no MCP tools are used. Hosting still requires `mcp<2` |
-| `azure-identity` | 1.25.3 | ✅ Stable | |
+| `azure-ai-projects` | 2.11.0 | ✅ Stable (direct pin) | Stable `project.agents.update_details`; former `<2.4` hold lifted by Foundry 1.16 |
+| `mcp` | 2.3.0 | ✅ Stable | **Required by every hosted agent** — hosting imports `from mcp import MCPError` unconditionally and requires `mcp>=2.2,<3` |
+| `azure-identity` | 1.27.0 | ✅ Stable | |
 | `python-dotenv` | 1.2.2 | ✅ Stable | `.env` parity for local/container env loading |
 
 No `override-dependencies` needed — the direct GA Agent Server pins are compatible
@@ -1799,15 +1793,15 @@ call produces an immutable agent version; the agent endpoint's
 rules (0-100 % per version, integers summing to 100). This unlocks
 three production rollout patterns from a single primitive.
 
-> **Requires:** Python SDK `azure-ai-projects~=2.3.0` (stable, no
+> **Requires:** Python SDK `azure-ai-projects~=2.11.0` (stable, no
 > `allow_preview` needed for this surface), Azure CLI >= 2.80, and `azd`
 > extension `azure.ai.agents`. Traffic routing is exposed through the
 > **stable** `project.agents.update_details(...)` method — the old
 > `project.beta.agents.patch_agent_details(...)` call and the
 > `Foundry-Features: AgentEndpoints=V1Preview` header it required are
-> gone; `azure-ai-projects` 2.3.0 does not expose
-> `patch_agent_details` under `.beta.agents` at all (verified:
-> `BetaAgentsOperations` only covers `AgentsOptimization` operations).
+> gone; `azure-ai-projects` 2.3.0 already did not expose
+> `patch_agent_details` under `.beta.agents`, and in 2.11.0 `project.beta`
+> has no `agents` group at all (verified 2026-11-30).
 
 ### When to use which pattern
 

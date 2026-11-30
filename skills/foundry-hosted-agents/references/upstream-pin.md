@@ -20,34 +20,34 @@ upstream:
 packages:
   - name: agent-framework-core
     source: pypi
-    version: "1.14.0"
+    version: "1.26.0"
     upstream_changelog: https://pypi.org/project/agent-framework-core/#history
   - name: agent-framework-foundry
     source: pypi
-    version: "1.11.0"
+    version: "1.16.2"
     upstream_changelog: https://pypi.org/project/agent-framework-foundry/#history
   - name: agent-framework-foundry-hosting
     source: pypi
-    version: "1.0.0b260813"
+    version: "1.0.0b261112"
     upstream_changelog: https://pypi.org/project/agent-framework-foundry-hosting/#history
     notes: |
       Beta pre-release pinned EXACT per AGENTS.md § 9.5. PEP 440 treats
       ~=1.0.0bN as >=1.0.0bN, <1.1 — pip drifts to later betas. Keep the
-      exact ==1.0.0b260813 pin for this 2026-08-18 validation. This beta
-      declares agentserver core + Responses >=2.1.0b1,<3 and agentserver
-      invocations >=1.1.0b1,<2; the GA Agent Server train (core 2.3.0,
-      responses 2.4.0, invocations 1.3.0) satisfies those ranges and was
-      validated with it on 2026-11-29. Do NOT change the specifier
-      shape from ==1.0.0bN to ~= without a corresponding AGENTS.md § 9.5
-      amendment.
+      exact ==1.0.0b261112 pin for this 2026-11-30 validation. This beta
+      requires agent-framework-core>=1.25,<2, mcp>=2.2,<3, agentserver
+      core >=2.1.0,<3, Responses >=2.2.0b1,<3 and invocations >=1.1.0,<2;
+      the GA Agent Server train (core 2.3.0, responses 2.4.0,
+      invocations 1.3.0) satisfies those ranges. Because of the core and
+      MCP floors, the hosting adapter, Agent Framework and MCP move
+      together as one family. Do NOT change the specifier shape from
+      ==1.0.0bN to ~= without a corresponding AGENTS.md § 9.5 amendment.
   - name: azure-ai-agentserver-core
     source: pypi
     version: "2.3.0"
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-core/#history
     notes: |
       GA, direct ~=2.3.0 pin (MAF container profile). Moved off 2.1.0b1 on
-      2026-11-29: hosting b260813 accepts >=2.1.0b1,<3, so the beta is no
-      longer needed. The direct pin keeps the validated train explicit
+      2026-11-29; hosting b261112 accepts >=2.1.0,<3. The direct pin keeps the validated train explicit
       instead of floating transitively. The resilient Responses profile
       pins the same GA line exactly in
       references/python/resilience/requirements.txt (KI-011).
@@ -57,42 +57,40 @@ packages:
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-responses/#history
     notes: |
       GA, direct ~=2.4.0 pin paired with core ~=2.3.0 (2.4.0 requires
-      core>=2.3.0,<3) and hosting b260813 (MAF container profile). The
+      core>=2.3.0,<3) and hosting b261112 (MAF container profile). The
       resilient Responses profile pins 2.4.0 exactly (KI-011).
   - name: azure-ai-agentserver-invocations
     source: pypi
     version: "1.3.0"
     upstream_changelog: https://pypi.org/project/azure-ai-agentserver-invocations/#history
-    notes: GA, direct ~=1.3.0 pin (requires core>=2.3.0,<3); within hosting b260813's >=1.1.0b1,<2 range.
+    notes: GA, direct ~=1.3.0 pin (requires core>=2.3.0,<3); within hosting b261112's >=1.1.0,<2 range.
   - name: azure-ai-projects
     source: pypi
-    version: "2.3.0"
-    hold_below: "2.4.0"
-    hold_reason: KI-009
+    version: "2.11.0"
     upstream_changelog: https://pypi.org/project/azure-ai-projects/#history
     notes: |
-      Hold below 2.4.0 (KI-009). The ceiling is intentionally a MINOR
-      boundary because agent-framework-foundry 1.11.0 declares
-      azure-ai-projects>=2.2,<2.4. Keep this as a direct pyproject
-      dependency so the canonical container contract enforces the same
-      limit outside transitive resolution.
-      2.3.0 is the stable SDK release that ships `AgentEndpointConfig`,
+      Direct ~=2.11.0 pin. The former <2.4 hold (KI-009) is lifted:
+      agent-framework-foundry 1.16.2 declares azure-ai-projects>=2.2,<3.
+      Keep this as a direct pyproject dependency so the validated Projects
+      line stays explicit instead of floating transitively.
+      2.3.0 was the first stable SDK release that shipped `AgentEndpointConfig`,
       `ProtocolConfiguration`, `ResponsesProtocolConfiguration`,
       `ContainerConfiguration`, and the stable `project.agents.update_details`
       method used for traffic routing (replacing the preview
-      `project.beta.agents.patch_agent_details`, which no longer exists in
-      this version — `BetaAgentsOperations` only covers `AgentsOptimization`
-      operations now).
+      `project.beta.agents.patch_agent_details`). In 2.11.0 `project.beta`
+      no longer has an `agents` group at all and
+      `azure.ai.projects.operations` no longer exports `BetaAgentsOperations`.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
   - name: mcp
     source: pypi
-    version: "1.29.0"
-    hold_below: "2.0.0"
-    hold_reason: KI-010
+    version: "2.3.0"
     upstream_changelog: https://pypi.org/project/mcp/#history
+    notes: |
+      MCP 2 line, required by hosting b261112 (mcp>=2.2,<3). The former
+      <2.0 hold (KI-010) is lifted.
   - name: python-dotenv
     source: pypi
     version: "1.2.2"
@@ -188,9 +186,9 @@ known_issues:
 
       (2) Beta-pin discipline fix (bonus, refreshed alongside this
           coherent runtime pin): agent-framework-foundry-hosting is a beta
-          pre-release. PEP 440 treats ~=1.0.0b260813 as >=1.0.0b260813, <1.1,
+          pre-release. PEP 440 treats ~=1.0.0b261112 as >=1.0.0b261112, <1.1,
           allowing pip to drift to later betas. Keep the current exact pin
-          ==1.0.0b260813 per AGENTS.md § 9.5 and the package note above; do
+          ==1.0.0b261112 per AGENTS.md § 9.5 and the package note above; do
           NOT change the specifier shape from ==1.0.0bN to ~= without
           amending AGENTS.md § 9.5.
 
@@ -207,14 +205,14 @@ known_issues:
     status: open
     workaround_location: SKILL.md § "MAF 1.8.0 update (June 2026)" → breaking markers non-impact analysis
   - id: KI-009
-    description: agent-framework-foundry 1.11.0 requires azure-ai-projects>=2.2,<2.4; hosted agents prefer the current Foundry integration over Azure AI Projects 2.4-only Toolbox features.
-    upstream_url: https://pypi.org/project/agent-framework-foundry/
-    status: open
+    description: agent-framework-foundry 1.11.0 required azure-ai-projects>=2.2,<2.4, so the hosted stack was held on azure-ai-projects 2.3. Fixed by agent-framework-foundry 1.16.2 (azure-ai-projects>=2.2,<3); the stack moved to azure-ai-projects 2.11.0 on 2026-11-30.
+    upstream_url: https://pypi.org/project/agent-framework-foundry/1.16.2/
+    status: closed_upstream_fixed
     workaround_location: SKILL.md § "Dependencies (pyproject.toml)"
   - id: KI-010
-    description: agent-framework-foundry-hosting 1.0.0b260813 requires mcp>=1.24,<2 and Agent Server core/Responses >=2.1.0b1,<3 plus invocations >=1.1.0b1,<2. Since 2026-11-29 the canonical stack pins the GA Agent Server train directly (core ~=2.3.0, Responses ~=2.4.0, invocations ~=1.3.0) instead of the 2.1.0b1/1.1.0b1 betas.
-    upstream_url: https://pypi.org/project/agent-framework-foundry-hosting/
-    status: open
+    description: agent-framework-foundry-hosting 1.0.0b260813 required mcp>=1.24,<2, holding hosted agents on MCP 1.29. Fixed by hosting 1.0.0b261112, which requires mcp>=2.2,<3 and agent-framework-core>=1.25; the stack moved to MCP 2.3.0 and core 1.26.0 on 2026-11-30 and keeps the GA Agent Server train (core ~=2.3.0, Responses ~=2.4.0, invocations ~=1.3.0) as direct pins.
+    upstream_url: https://pypi.org/project/agent-framework-foundry-hosting/1.0.0b261112/
+    status: closed_upstream_fixed
   - id: KI-011
     description: |
       Crash-resilient Responses (resilient_background, checkpoints,
@@ -250,15 +248,15 @@ validation:
     python3 -m venv .venv
     . .venv/bin/activate
     pip install --quiet \
-      "agent-framework-core~=1.14.0" \
-      "agent-framework-foundry~=1.11.0" \
-      "agent-framework-foundry-hosting==1.0.0b260813" \
+      "agent-framework-core~=1.26.0" \
+      "agent-framework-foundry~=1.16.2" \
+      "agent-framework-foundry-hosting==1.0.0b261112" \
       "azure-ai-agentserver-core~=2.3.0" \
       "azure-ai-agentserver-responses~=2.4.0" \
       "azure-ai-agentserver-invocations~=1.3.0" \
-      "azure-ai-projects~=2.3.0" \
-      "azure-identity~=1.25.3" \
-      "mcp~=1.29.0" \
+      "azure-ai-projects~=2.11.0" \
+      "azure-identity~=1.27.0" \
+      "mcp~=2.3.0" \
       "python-dotenv~=1.2.2" \
       "pyyaml~=6.0"
     python - <<'PY'
@@ -278,33 +276,32 @@ validation:
         HostedAgentDefinition,
         ProtocolVersionRecord,
     )
-    from azure.ai.projects.operations import BetaAgentsOperations
     from microsoft.opentelemetry import use_microsoft_opentelemetry
-    from mcp import McpError
+    from mcp import MCPError
     from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor
 
     canonical_dependencies = [
-        "agent-framework-core~=1.14.0",
-        "agent-framework-foundry~=1.11.0",
-        "agent-framework-foundry-hosting==1.0.0b260813",
+        "agent-framework-core~=1.26.0",
+        "agent-framework-foundry~=1.16.2",
+        "agent-framework-foundry-hosting==1.0.0b261112",
         "azure-ai-agentserver-core~=2.3.0",
         "azure-ai-agentserver-responses~=2.4.0",
         "azure-ai-agentserver-invocations~=1.3.0",
-        "azure-ai-projects~=2.3.0",
-        "azure-identity~=1.25.3",
-        "mcp~=1.29.0",
+        "azure-ai-projects~=2.11.0",
+        "azure-identity~=1.27.0",
+        "mcp~=2.3.0",
         "python-dotenv~=1.2.2",
     ]
     canonical_versions = {
-        "agent-framework-core": "1.14.0",
-        "agent-framework-foundry": "1.11.0",
-        "agent-framework-foundry-hosting": "1.0.0b260813",
+        "agent-framework-core": "1.26.0",
+        "agent-framework-foundry": "1.16.2",
+        "agent-framework-foundry-hosting": "1.0.0b261112",
         "azure-ai-agentserver-core": "2.3.0",
         "azure-ai-agentserver-responses": "2.4.0",
         "azure-ai-agentserver-invocations": "1.3.0",
-        "azure-ai-projects": "2.3.0",
-        "azure-identity": "1.25.3",
-        "mcp": "1.29.0",
+        "azure-ai-projects": "2.11.0",
+        "azure-identity": "1.27.0",
+        "mcp": "2.3.0",
         "python-dotenv": "1.2.2",
     }
     relative_pyproject = Path(
@@ -355,14 +352,12 @@ validation:
             f"{package_name} version drift: {packages[package_name]['version']}"
         )
 
-    assert packages["azure-ai-projects"]["hold_below"] == "2.4.0"
-    assert packages["azure-ai-projects"]["hold_reason"] == "KI-009"
-    assert packages["mcp"]["hold_below"] == "2.0.0"
-    assert packages["mcp"]["hold_reason"] == "KI-010"
+    assert "hold_below" not in packages["azure-ai-projects"]
+    assert "hold_below" not in packages["mcp"]
 
     issues = {issue["id"]: issue for issue in pin["known_issues"]}
-    assert issues["KI-009"]["status"] == "open"
-    assert issues["KI-010"]["status"] == "open"
+    assert issues["KI-009"]["status"] == "closed_upstream_fixed"
+    assert issues["KI-010"]["status"] == "closed_upstream_fixed"
     assert pin["known_issues_count"] == 11
     assert len(pin["known_issues"]) == pin["known_issues_count"]
 
@@ -395,23 +390,23 @@ validation:
         credential=OfflineCredential(),
     )
     assert callable(client.agents.update_details)
-    assert not hasattr(BetaAgentsOperations, "patch_agent_details")
+    assert not hasattr(client.beta, "agents")
     try:
         from agent_framework.azure import AzureOpenAIChatClient  # noqa: F401
         raise AssertionError("FAIL: AzureOpenAIChatClient unexpectedly still importable")
     except ImportError:
         pass
     assert ContainerConfiguration and HostedAgentDefinition and ProtocolVersionRecord
-    assert Agent and FoundryChatClient and ResponsesHostServer and McpError
-    assert version("agent-framework-core").startswith("1.14.")
-    assert version("agent-framework-foundry").startswith("1.11.")
-    assert version("agent-framework-foundry-hosting") == "1.0.0b260813"
+    assert Agent and FoundryChatClient and ResponsesHostServer and MCPError
+    assert version("agent-framework-core").startswith("1.26.")
+    assert version("agent-framework-foundry").startswith("1.16.")
+    assert version("agent-framework-foundry-hosting") == "1.0.0b261112"
     assert version("azure-ai-agentserver-core").startswith("2.3.")
     assert version("azure-ai-agentserver-responses").startswith("2.4.")
     assert version("azure-ai-agentserver-invocations").startswith("1.3.")
-    assert version("azure-ai-projects").startswith("2.3.")
-    assert version("azure-identity").startswith("1.25.")
-    assert version("mcp").startswith("1.29.")
+    assert version("azure-ai-projects").startswith("2.11.")
+    assert version("azure-identity").startswith("1.27.")
+    assert version("mcp").startswith("2.3.")
     assert version("python-dotenv").startswith("1.2.")
     client.close()
     assert callable(use_microsoft_opentelemetry)
@@ -458,7 +453,7 @@ validation:
     - "ok resilient recovery test"
     - "ok copilot import overlap detected"
 
-last_validated: 2026-11-29
+last_validated: 2026-11-30
 validated_by: unsafecode
 known_issues_count: 11
 ---
@@ -466,3 +461,24 @@ known_issues_count: 11
 # Upstream pin — `foundry-hosted-agents` skill
 
 This Tier-B pin captures the PyPI package stack for the Microsoft Foundry hosted-agent GA container-deploy wrapper.
+
+## 2026-11-30 family refresh (MAF 1.26 + MCP 2)
+
+`agent-framework-foundry-hosting==1.0.0b261112` requires
+`agent-framework-core>=1.25,<2` and `mcp>=2.2,<3`, so the hosting adapter,
+Agent Framework and MCP move together. `agent-framework-foundry` 1.16.2
+requires `azure-ai-projects>=2.2,<3`, which closes KI-009; hosting b261112
+closes KI-010. Canonical stack: core 1.26.0, Foundry 1.16.2, hosting
+1.0.0b261112, Agent Server core 2.3.0 / Responses 2.4.0 / Invocations 1.3.0,
+`azure-ai-projects` 2.11.0, `azure-identity` 1.27.0, `mcp` 2.3.0.
+
+Tested locally (Python 3.13, existing Foundry project, `gpt-6-luna`, no
+resources created): the canonical `container.py` started on this stack;
+`POST /responses` completed with a `my_tool` function call; the streaming
+variant emitted `response.created` through `response.completed`; MAF
+`MCPStreamableHTTPTool` on MCP 2.3.0 listed and called Microsoft Learn MCP
+tools. MAF logs an `MCPDeprecationWarning` for `send_ping` under MCP 2; it is
+informational. In `azure-ai-projects` 2.11.0, `project.beta` has no `agents`
+group and `azure.ai.projects.operations` no longer exports
+`BetaAgentsOperations`; the stable `project.agents.update_details` path is
+unchanged.

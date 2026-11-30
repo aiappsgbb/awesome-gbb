@@ -12,12 +12,12 @@ This is the **stable, GA** SDK surface — `update_details` is a top-level
 `project.agents` method (not `project.beta.agents`), and no
 `Foundry-Features` preview header is required. The old preview-era
 `project.beta.agents.patch_agent_details(agent_endpoint=AgentEndpoint(...))`
-call is gone in `azure-ai-projects` 2.3.0 (`BetaAgentsOperations` only
-covers `AgentsOptimization` operations now) — do not reintroduce it.
+call is gone since `azure-ai-projects` 2.3.0, and 2.11.0 has no
+`project.beta.agents` group at all — do not reintroduce it.
 
 Requires:
-- azure-ai-projects ~= 2.3.0
-- azure-identity ~= 1.25.3
+- azure-ai-projects ~= 2.11.0
+- azure-identity ~= 1.27.0
 - Environment variables: FOUNDRY_PROJECT_ENDPOINT, AGENT_NAME, NEW_IMAGE,
   AZURE_AI_MODEL_DEPLOYMENT_NAME
 

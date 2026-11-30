@@ -136,8 +136,8 @@ ownership check. Use this interpreter for ownership, invocation and cleanup:
 ```bash
 python3 -m venv /tmp/foundry-hosted-agents-venv
 /tmp/foundry-hosted-agents-venv/bin/pip install --quiet \
-  "azure-ai-projects~=2.3.0" \
-  "azure-identity~=1.25.3" \
+  "azure-ai-projects~=2.11.0" \
+  "azure-identity~=1.27.0" \
   "httpx~=0.28.1"
 ```
 
@@ -207,15 +207,15 @@ cp "$skill_refs/python/pyproject.toml" "$work_dir/pyproject.toml"
 cp "$skill_refs/yaml/azure.yaml" "$work_dir/azure.yaml"
 printf 'You are a customer-support triage assistant.\n' > "$work_dir/copilot-instructions.md"
 
-require_canonical_dependency "agent-framework-core~=1.14.0"
-require_canonical_dependency "agent-framework-foundry~=1.11.0"
-require_canonical_dependency "agent-framework-foundry-hosting==1.0.0b260813"
+require_canonical_dependency "agent-framework-core~=1.26.0"
+require_canonical_dependency "agent-framework-foundry~=1.16.2"
+require_canonical_dependency "agent-framework-foundry-hosting==1.0.0b261112"
 require_canonical_dependency "azure-ai-agentserver-core~=2.3.0"
 require_canonical_dependency "azure-ai-agentserver-responses~=2.4.0"
 require_canonical_dependency "azure-ai-agentserver-invocations~=1.3.0"
-require_canonical_dependency "azure-ai-projects~=2.3.0"
-require_canonical_dependency "azure-identity~=1.25.3"
-require_canonical_dependency "mcp~=1.29.0"
+require_canonical_dependency "azure-ai-projects~=2.11.0"
+require_canonical_dependency "azure-identity~=1.27.0"
+require_canonical_dependency "mcp~=2.3.0"
 require_canonical_dependency "python-dotenv~=1.2.2"
 record "CANONICAL_PYPROJECT_OK"
 
