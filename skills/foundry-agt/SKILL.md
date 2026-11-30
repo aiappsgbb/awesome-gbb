@@ -17,7 +17,7 @@ description: >
   Safety), eval scoring (use foundry-evals), telemetry pipeline wiring
   (use foundry-observability).
 metadata:
-  version: "2.0.1"
+  version: "2.1.0"
 ---
 
 # foundry-agt — Microsoft Agent Governance Toolkit, in-process (Path A)
@@ -132,10 +132,10 @@ broad `agent-framework` meta-package:
 ```bash
 pip install \
   "agent-governance-toolkit[full]~=4.1.0" \
-  "agent-framework-core~=1.13.0" \
-  "agent-framework-foundry~=1.10.4" \
-  "agent-framework-openai~=1.12.0" \
-  "azure-identity~=1.25.3"
+  "agent-framework-core~=1.26.0" \
+  "agent-framework-foundry~=1.16.2" \
+  "agent-framework-openai~=1.18.2" \
+  "azure-identity~=1.27.0"
 ```
 
 ---
@@ -147,11 +147,16 @@ pip install \
 > Do NOT redefine `build_governed_agent(...)` inline — the validator
 > enforces single-source-of-truth. That file is the canonical MAF
 > middleware wiring, re-verified live against AGT 4.1.0 + Agent
-> Framework Core 1.13.0.
+> Framework Core 1.26.0.
 
 Drop `build_governed_agent(...)` into your hosted-agent module and pass
 it the chat client your project constructs (see "Foundry composition"
 below).
+
+Pass the factory's middleware **list** to `Agent(middleware=...)`. Agent
+Framework Core 1.26 accepts only a sequence there: a single middleware
+object raises `TypeError: middleware must be a non-string sequence of
+middleware.` (`contract_probe.py::check_middleware_sequence_only`).
 
 ### Middleware factory stack
 
@@ -269,6 +274,12 @@ real `FunctionInvocationContext` for the invoked `FunctionTool`:
   tool body executes.
 - **Denied** tool → `process` raises `MiddlewareTermination` *before*
   `call_next()` runs; the tool body never executes.
+
+`Agent.run(...)` does not re-raise that `MiddlewareTermination` to your
+code: a denied tool call ends the run (empty response text) and a
+policy-denied message returns the `⛔ Policy violation: ...` text. Detect
+denials from the `AuditLog` (`tool.blocked` / `policy.violation` events) or
+the response, not by catching an exception from `run()`.
 
 This is not prose — it's exercised by
 [`references/python/contract_probe.py`](references/python/contract_probe.py)'s
@@ -429,6 +440,17 @@ shape with `detection_confidence: 0.0`.
 
 ## GBB Changelog
 
+- **v2.1.0** — MAF family refresh: `agent-framework-core` 1.13.0 →
+  1.26.0, `agent-framework-foundry` 1.10.4 → 1.16.2,
+  `agent-framework-openai` 1.12.0 → 1.18.2, `azure-identity` 1.25.3 →
+  1.27.0; AGT held at 4.1.0 (still the latest meta-package). Documents the
+  AF 1.26 Sequence-only `Agent(middleware=...)` contract (new
+  `check_middleware_sequence_only` probe) and that `Agent.run(...)` does
+  not re-raise governance `MiddlewareTermination` (unchanged since 1.13).
+  Re-validated live: `contract_probe.py`, `live_t3_probe.py` and a
+  model-driven allowed/denied tool call through `build_governed_agent`
+  against a real Foundry deployment — see the pin's live validation record.
+  The exact-head CI `live_t3_probe.py` gate still applies.
 - **v2.0.0** — Breaking narrowing to a single, fully-local-proved
   contract: **Path A (in-process MAF middleware) only.** Re-pinned to
   AGT's **released `v4.1.0` source tag** (not `main` HEAD), plus

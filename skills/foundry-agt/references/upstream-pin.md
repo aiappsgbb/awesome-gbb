@@ -36,7 +36,7 @@ packages:
       re-verified live against 4.1.0 in `contract_probe.py`.
   - name: agent-framework-core
     source: pypi
-    version: "1.13.0"
+    version: "1.26.0"
     upstream_changelog: https://pypi.org/project/agent-framework-core/#history
     notes: |
       Selective, bounded MAF package — NOT the broad `agent-framework`
@@ -47,15 +47,15 @@ packages:
       full MAF surface area on every refresh.
   - name: agent-framework-foundry
     source: pypi
-    version: "1.10.4"
+    version: "1.16.2"
     upstream_changelog: https://pypi.org/project/agent-framework-foundry/#history
     notes: |
       Provides `FoundryChatClient(project_endpoint, model, credential)`.
-      Constructor signature re-verified live at 1.10.4 — the skill body's
-      documented shape is unchanged.
+      Constructor signature re-verified live at 1.16.2 (previously 1.10.4)
+      — the skill body's documented shape is unchanged.
   - name: agent-framework-openai
     source: pypi
-    version: "1.12.0"
+    version: "1.18.2"
     upstream_changelog: https://pypi.org/project/agent-framework-openai/#history
     notes: |
       Transitive dependency of the `Agent.run` response-handling path
@@ -64,7 +64,7 @@ packages:
       `ChatResponse` shape underneath the skill.
   - name: azure-identity
     source: pypi
-    version: "1.25.3"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       Credential surface only. `AccessToken` itself imports from
@@ -110,10 +110,10 @@ validation:
     pip install --quiet --upgrade pip
     pip install --quiet \
       "agent-governance-toolkit[full]~=${PINNED_AGT_VERSION:-4.1.0}" \
-      "agent-framework-core~=${PINNED_AF_CORE_VERSION:-1.13.0}" \
-      "agent-framework-foundry~=${PINNED_AF_FOUNDRY_VERSION:-1.10.4}" \
-      "agent-framework-openai~=${PINNED_AF_OPENAI_VERSION:-1.12.0}" \
-      "azure-identity~=${PINNED_IDENTITY_VERSION:-1.25.3}"
+      "agent-framework-core~=${PINNED_AF_CORE_VERSION:-1.26.0}" \
+      "agent-framework-foundry~=${PINNED_AF_FOUNDRY_VERSION:-1.16.2}" \
+      "agent-framework-openai~=${PINNED_AF_OPENAI_VERSION:-1.18.2}" \
+      "azure-identity~=${PINNED_IDENTITY_VERSION:-1.27.0}"
     pip check
     python3 "$REPO_ROOT/skills/foundry-agt/references/python/contract_probe.py"
     agt --version
@@ -126,6 +126,7 @@ validation:
     - "agent-governance-toolkit=4.1.0"
     - "STUB_FOUNDRY_CONSTRUCTION=PASS"
     - "STUB_RESPONSE_SHAPE=PASS"
+    - "MIDDLEWARE_SEQUENCE_ONLY=PASS"
     - "CAPABILITY_HOOK_ALLOW_EXECUTIONS=1"
     - "CAPABILITY_HOOK_DENY_EXECUTIONS=0"
     - "CAPABILITY_HOOK=PASS"
@@ -136,8 +137,8 @@ validation:
     - "CONTRACT_PROBE=PASS"
     - "OWASP ASI 2026"
 
-last_validated: 2026-08-06
-validated_by: copilot-bot
+last_validated: 2026-11-30
+validated_by: unsafecode
 known_issues_count: 2
 ---
 
@@ -172,9 +173,9 @@ instead:
 
 | Package | Pinned | What it provides for this skill |
 |---------|--------|----------------------------------|
-| `agent-framework-core` | 1.13.0 | `Agent`, `ChatResponse`, `Message`, `FunctionTool`, `FunctionInvocationContext`, `MiddlewareTermination` |
-| `agent-framework-foundry` | 1.10.4 | `FoundryChatClient(project_endpoint, model, credential)` |
-| `agent-framework-openai` | 1.12.0 | transitive dependency of the `Agent.run` response path |
+| `agent-framework-core` | 1.26.0 | `Agent`, `ChatResponse`, `Message`, `FunctionTool`, `FunctionInvocationContext`, `MiddlewareTermination` |
+| `agent-framework-foundry` | 1.16.2 | `FoundryChatClient(project_endpoint, model, credential)` |
+| `agent-framework-openai` | 1.18.2 | transitive dependency of the `Agent.run` response path |
 
 Pinning the specific sub-packages (rather than the meta-package) keeps
 the candidate set small, keeps `pip check` fast, and avoids dragging in
@@ -189,10 +190,18 @@ touches.
 |---------|--------|----------------|
 | `agent-governance-toolkit` | PyPI (`pip install agent-governance-toolkit[full]`) | **4.1.0** |
 | `agent-governance-toolkit` repo | <https://github.com/microsoft/agent-governance-toolkit> | tag `v4.1.0` (`0de71ca6...`) |
-| `agent-framework-core` | PyPI | **1.13.0** |
-| `agent-framework-foundry` | PyPI | **1.10.4** |
-| `agent-framework-openai` | PyPI | **1.12.0** |
-| `azure-identity` | PyPI | **1.25.3** |
+| `agent-framework-core` | PyPI | **1.26.0** |
+| `agent-framework-foundry` | PyPI | **1.16.2** |
+| `agent-framework-openai` | PyPI | **1.18.2** |
+| `azure-identity` | PyPI | **1.27.0** |
+
+`agent-governance-toolkit` 4.1.0 is still the latest meta-package release
+on PyPI (re-checked 2026-11-30). The split distributions
+`agent-governance-toolkit-{core,integrations,cli,protocols}` have a 5.0.0
+release (2026-08-03), but the 4.1.0 meta-package caps them at `<5.0`, so the
+`[full]` install resolves all four at 4.1.0. Moving to the 5.x split
+packages directly is a separate, deliberate refresh — not part of the MAF
+1.26 family move.
 
 `contract_probe.py` verifies each of these exact versions with
 `importlib.metadata.version(...)` before touching any API surface —
@@ -245,7 +254,7 @@ certification, and this pin does not represent it as one.
 
 ---
 
-## Verified API surface (4.1.0 / MAF 1.13.0) — relevant parameters
+## Verified API surface (4.1.0 / MAF 1.26.0) — relevant parameters
 
 These are the **relevant parameters** from `inspect.signature(...)`,
 re-verified live for this refresh — not the complete signature. Each
@@ -293,16 +302,22 @@ from agent_os.integrations.maf_adapter import (
 ```python
 from agent_framework import Agent
 
-# Agent ctor (1.13.0):
-#   Agent(client, instructions=None, *, name=None, middleware=None, tools=None, ...)
+# Agent ctor (1.26.0):
+#   Agent(client, instructions=None, *, name=None, tools=None,
+#         middleware: Sequence[MiddlewareTypes] | None = None, ...)
 # - first positional is `client` (NOT `chat_client`)
 # - `middleware` accepts the list returned by create_governance_middleware()
+# - AF 1.26 is Sequence-only: a single middleware object raises
+#   `TypeError: middleware must be a non-string sequence of middleware.`
+#   (AF 1.13 accepted one bare object). contract_probe.py asserts this.
+# - ChatMiddleware / FunctionMiddleware.process(context, call_next) and the
+#   no-argument `call_next: Callable[[], Awaitable[None]]` are unchanged.
 ```
 
 ```python
 from agent_framework.foundry import FoundryChatClient
 
-# FoundryChatClient ctor (1.10.4):
+# FoundryChatClient ctor (1.16.2):
 #   FoundryChatClient(project_endpoint: str, model: str, credential, ...)
 # - constructs with zero network calls; exposes the resolved model via
 #   `.model` (NOT `.model_id`)
@@ -367,6 +382,34 @@ factory default, the other is this skill's deliberate override of it.
 See "`agt verify` version skew" above (KI-003).
 
 ---
+
+## Live validation record (issue_only refresh, 2026-11-30)
+
+MAF family move `agent-framework-core` 1.13.0 → 1.26.0,
+`agent-framework-foundry` 1.10.4 → 1.16.2, `agent-framework-openai`
+1.12.0 → 1.18.2, `azure-identity` 1.25.3 → 1.27.0; AGT held at 4.1.0
+(still latest meta-package). Python 3.13, macOS, real Entra token via
+`DefaultAzureCredential` (Azure CLI user login), an existing Foundry project
+and a `gpt-6-luna` deployment in an internal Microsoft subscription. No Azure
+resources were created.
+
+| Check | Outcome |
+|---|---|
+| `pip check` on the bounded set | No broken requirements |
+| `contract_probe.py` | `CONTRACT_PROBE=PASS` (all markers, incl. new `MIDDLEWARE_SEQUENCE_ONLY=PASS`) |
+| `live_t3_probe.py` against the real deployment | `T3_PROBE=PASS` — token acquired, 1 real model call, guard allow 1 / deny 0 executions, 6 CloudEvents, integrity verified. `AZURE_CLIENT_ID` was a presence-only placeholder locally (the probe only checks presence; CI sets the real value). |
+| Model-driven governed agent (`build_governed_agent` + real `FoundryChatClient`, tools `get_weather` allowed / `delete_account` denied) | Allowed: the model called `get_weather`, tool body ran once, guard logged `tool.invoked` start + complete. Denied: the model called `delete_account`, `CapabilityGuardMiddleware` raised `MiddlewareTermination`, tool body ran 0 times, one `tool.blocked` (`outcome=denied`) event. Policy: `DROP TABLE users` produced `policy.violation` (`action=deny`) and no model call. 12 CloudEvents, `verify_integrity()` true. |
+
+Behaviour notes from this pass:
+
+- `Agent.run(...)` does not re-raise `MiddlewareTermination` from the
+  governance middleware to the caller — unchanged from AF 1.13 (checked
+  side by side). A policy deny returns a response whose text is the
+  `⛔ Policy violation: ...` message; a denied tool call ends the run with
+  an empty response text. Callers must read the `AuditLog` (or the response)
+  to detect a denial, not catch an exception from `run()`.
+- The only breaking API delta that touches this skill is the Sequence-only
+  `middleware=` argument above; the snippet already passes a list.
 
 ## URLs to re-validate at every re-pin
 

@@ -59,7 +59,7 @@ sed -n '/^pip install/,/^```$/p' "$S"
 sed -n '/^> \*\*MUST:\*\* Copy verbatim/,+1p' "$S"
 grep -q '^name: foundry-agt$' "$S" || { echo "SKILL_CONTRACT=FAIL identity"; exit 1; }
 grep -q '"agent-governance-toolkit\[full\]~=4\.1\.0"' "$S" || { echo "SKILL_CONTRACT=FAIL agt-pin"; exit 1; }
-grep -q '"agent-framework-core~=1\.13\.0"' "$S" || { echo "SKILL_CONTRACT=FAIL maf-pin"; exit 1; }
+grep -q '"agent-framework-core~=1\.26\.0"' "$S" || { echo "SKILL_CONTRACT=FAIL maf-pin"; exit 1; }
 grep -q 'references/maf-middleware-snippet\.py' "$S" || { echo "SKILL_CONTRACT=FAIL ssot-ref"; exit 1; }
 test -f skills/foundry-agt/references/maf-middleware-snippet.py || { echo "SKILL_CONTRACT=FAIL ssot-file"; exit 1; }
 echo "SKILL_CONTRACT=OK skills/foundry-agt/SKILL.md"
@@ -196,10 +196,10 @@ source .venv-foundry-agt-t3/bin/activate
 pip install --quiet --upgrade pip
 pip install --quiet \
   "agent-governance-toolkit[full]~=4.1.0" \
-  "agent-framework-core~=1.13.0" \
-  "agent-framework-foundry~=1.10.4" \
-  "agent-framework-openai~=1.12.0" \
-  "azure-identity~=1.25.3"
+  "agent-framework-core~=1.26.0" \
+  "agent-framework-foundry~=1.16.2" \
+  "agent-framework-openai~=1.18.2" \
+  "azure-identity~=1.27.0"
 pip check
 
 python3 skills/foundry-agt/references/python/contract_probe.py | tee -a "$EVIDENCE"

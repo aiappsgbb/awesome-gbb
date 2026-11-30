@@ -3,7 +3,7 @@
 Source of truth for the prose example in `../../SKILL.md § Wiring snippet`.
 
 This is the durable regression harness behind the ``agent-governance-toolkit``
-4.1.0 / Agent Framework Core 1.13.0 pin (see ``../upstream-pin.md``). It is
+4.1.0 / Agent Framework Core 1.26.0 pin (see ``../upstream-pin.md``). It is
 executed verbatim by ``validation.script`` on every refresh and asserts,
 against the REAL installed packages — no mocks of AGT or MAF internals — that:
 
@@ -13,6 +13,9 @@ against the REAL installed packages — no mocks of AGT or MAF internals — tha
   - the constructor / factory signatures SKILL.md's prose depends on still
     carry the parameters that prose promises
   - a stub ``FoundryChatClient`` constructs with no network access
+  - ``Agent(middleware=...)`` rejects a single middleware object (AF 1.26
+    accepts only a non-string sequence), so the factory's list must be passed
+    as a list — never unpacked to one middleware
   - a stub chat response round-trips through a real ``Agent.run``
   - every current policy YAML (``../policies/*.yaml``) denies/allows the
     inputs SKILL.md documents, including all four SSN separator forms, when
@@ -84,10 +87,10 @@ EXPECTED_VERSIONS = {
     "agent-governance-toolkit-integrations": "4.1.0",
     "agent-governance-toolkit-cli": "4.1.0",
     "agent-governance-toolkit-protocols": "4.1.0",
-    "agent-framework-core": "1.13.0",
-    "agent-framework-foundry": "1.10.4",
-    "agent-framework-openai": "1.12.0",
-    "azure-identity": "1.25.3",
+    "agent-framework-core": "1.26.0",
+    "agent-framework-foundry": "1.16.2",
+    "agent-framework-openai": "1.18.2",
+    "azure-identity": "1.27.0",
 }
 
 STUB_PROJECT_ENDPOINT = "https://stub.services.ai.azure.com/api/projects/stub-project"
@@ -224,6 +227,30 @@ async def check_stub_foundry_construction(ns: SimpleNamespace) -> None:
     if client.model != STUB_MODEL:
         raise AssertionError(f"FoundryChatClient.model was {client.model!r}, expected {STUB_MODEL!r}")
     print("STUB_FOUNDRY_CONSTRUCTION=PASS")
+
+
+def check_middleware_sequence_only(ns: SimpleNamespace) -> None:
+    """Assert AF 1.26's ``Agent(middleware=...)`` is Sequence-only.
+
+    AF 1.13 accepted a bare middleware object; AF 1.26 raises ``TypeError``.
+    The snippet always passes the factory's list, so this guards the
+    documented contract rather than the snippet itself.
+    """
+
+    class StubChatClient:
+        async def get_response(self, messages, **kwargs: object):
+            raise AssertionError("construction-only probe must not call the client")
+
+    stack = ns.create_governance_middleware(
+        policy_directory=str(POLICY_DIR), enable_rogue_detection=False, audit_log=ns.AuditLog()
+    )
+    ns.Agent(StubChatClient(), "probe", name="sequence-probe", middleware=stack)
+    try:
+        ns.Agent(StubChatClient(), "probe", name="single-probe", middleware=stack[0])
+    except TypeError:
+        print("MIDDLEWARE_SEQUENCE_ONLY=PASS")
+        return
+    raise AssertionError("Agent(middleware=<single object>) was accepted; expected TypeError on AF 1.26")
 
 
 async def check_stub_response_shape(ns: SimpleNamespace) -> None:
@@ -812,6 +839,7 @@ async def assert_v4_audit_attribution(
 async def run_probe(ns: SimpleNamespace) -> None:
     await check_stub_foundry_construction(ns)
     await check_stub_response_shape(ns)
+    check_middleware_sequence_only(ns)
     check_policies(ns)
     check_audit_log(ns)
     guard, _audit_log, stack = build_factory_stack(ns)
