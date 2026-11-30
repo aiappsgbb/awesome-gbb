@@ -54,15 +54,15 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
 
     def test_august_release_train_is_consistent_across_consumer_surfaces(self) -> None:
         expected_dependencies = [
-            "agent-framework-core~=1.14.0",
-            "agent-framework-foundry~=1.11.0",
-            "agent-framework-foundry-hosting==1.0.0b260813",
+            "agent-framework-core~=1.26.0",
+            "agent-framework-foundry~=1.16.2",
+            "agent-framework-foundry-hosting==1.0.0b261112",
             "azure-ai-agentserver-core~=2.3.0",
             "azure-ai-agentserver-responses~=2.4.0",
             "azure-ai-agentserver-invocations~=1.3.0",
-            "azure-ai-projects~=2.3.0",
-            "azure-identity~=1.25.3",
-            "mcp~=1.29.0",
+            "azure-ai-projects~=2.11.0",
+            "azure-identity~=1.27.0",
+            "mcp~=2.3.0",
             "python-dotenv~=1.2.2",
         ]
         self.assertEqual(
@@ -78,11 +78,11 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             package["name"]: package["version"]
             for package in self.pin_frontmatter["packages"]
         }
-        self.assertEqual(package_versions["agent-framework-core"], "1.14.0")
-        self.assertEqual(package_versions["agent-framework-foundry"], "1.11.0")
+        self.assertEqual(package_versions["agent-framework-core"], "1.26.0")
+        self.assertEqual(package_versions["agent-framework-foundry"], "1.16.2")
         self.assertEqual(
             package_versions["agent-framework-foundry-hosting"],
-            "1.0.0b260813",
+            "1.0.0b261112",
         )
 
         fixture_dependencies = re.findall(
@@ -91,11 +91,11 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             re.MULTILINE,
         )
         self.assertEqual(fixture_dependencies, expected_dependencies)
-        self.assertIn("Core 1.14.0 is the current dependency stack", self.skill)
-        self.assertIn("use the current canonical 1.14 stack", self.skill)
-        self.assertNotIn("use the current canonical 1.13 stack", self.skill)
+        self.assertIn("Core 1.26.0 + MCP 2 is the current dependency stack", self.skill)
+        self.assertIn("use the current canonical 1.26 stack", self.skill)
+        self.assertNotIn("use the current canonical 1.14 stack", self.skill)
         self.assertIn(
-            "the GA train Responses `2.4.0` / Core `2.3.0` / Invocations\n> `1.3.0`",
+            "train Responses `2.4.0` / Core `2.3.0` / Invocations `1.3.0` sits inside",
             self.skill,
         )
         for package, version in (
@@ -111,17 +111,17 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         for surface in (self.skill, self.fixture, self.validation_script):
             self.assertNotRegex(surface, r"agentserver-(core|responses)==2\.1\.0b1")
             self.assertNotIn("agentserver-invocations==1.1.0b1", surface)
-        self.assertIn("- agent-framework-core ~= 1.14.0", self.timeout)
-        self.assertIn("- agent-framework-foundry ~= 1.11.0", self.timeout)
+        self.assertIn("- agent-framework-core ~= 1.26.0", self.timeout)
+        self.assertIn("- agent-framework-foundry ~= 1.16.2", self.timeout)
 
     def test_timeout_reference_requires_current_versions(self) -> None:
-        self.assertIn("- agent-framework-core ~= 1.14.0", self.timeout)
-        self.assertIn("- agent-framework-foundry ~= 1.11.0", self.timeout)
-        self.assertNotIn("- agent-framework-core ~= 1.11.0", self.timeout)
-        self.assertNotIn("- agent-framework-foundry ~= 1.10.1", self.timeout)
+        self.assertIn("- agent-framework-core ~= 1.26.0", self.timeout)
+        self.assertIn("- agent-framework-foundry ~= 1.16.2", self.timeout)
+        self.assertNotIn("- agent-framework-core ~= 1.14.0", self.timeout)
+        self.assertNotIn("- agent-framework-foundry ~= 1.11.0", self.timeout)
 
     def test_pin_records_refresh_validation_date(self) -> None:
-        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-11-29")
+        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-11-30")
         self.assertNotIn("this 2026-08-04 validation", self.pin)
 
     def test_historical_upgrade_recipes_are_guarded_from_copying(self) -> None:
@@ -145,14 +145,14 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         )
         self.assertIn(
             "current operators must use the exact beta "
-            "`agent-framework-foundry-hosting==1.0.0b260813`",
+            "`agent-framework-foundry-hosting==1.0.0b261112`",
             self.skill,
         )
 
     def test_pin_validation_checks_all_selected_installed_versions(self) -> None:
         required = (
-            'assert version("agent-framework-foundry-hosting") == "1.0.0b260813"',
-            'assert version("azure-identity").startswith("1.25.")',
+            'assert version("agent-framework-foundry-hosting") == "1.0.0b261112"',
+            'assert version("azure-identity").startswith("1.27.")',
             'assert version("python-dotenv").startswith("1.2.")',
         )
         for assertion in required:
@@ -165,8 +165,8 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             "ContainerConfiguration,",
             "HostedAgentDefinition,",
             "ProtocolVersionRecord,",
-            "from azure.ai.projects.operations import BetaAgentsOperations",
-            "assert not hasattr(BetaAgentsOperations, \"patch_agent_details\")",
+            "assert not hasattr(client.beta, \"agents\")",
+            "from mcp import MCPError",
             "from agent_framework.azure import AzureOpenAIChatClient",
             "FAIL: AzureOpenAIChatClient unexpectedly still importable",
         )
@@ -176,15 +176,15 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
 
     def test_fixture_guards_all_canonical_runtime_dependencies(self) -> None:
         required = (
-            "agent-framework-core~=1.14.0",
-            "agent-framework-foundry~=1.11.0",
-            "agent-framework-foundry-hosting==1.0.0b260813",
+            "agent-framework-core~=1.26.0",
+            "agent-framework-foundry~=1.16.2",
+            "agent-framework-foundry-hosting==1.0.0b261112",
             "azure-ai-agentserver-core~=2.3.0",
             "azure-ai-agentserver-responses~=2.4.0",
             "azure-ai-agentserver-invocations~=1.3.0",
-            "azure-ai-projects~=2.3.0",
-            "azure-identity~=1.25.3",
-            "mcp~=1.29.0",
+            "azure-ai-projects~=2.11.0",
+            "azure-identity~=1.27.0",
+            "mcp~=2.3.0",
             "python-dotenv~=1.2.2",
         )
         calls = re.findall(r'^require_canonical_dependency "([^"]+)"$', self.fixture, re.MULTILINE)
@@ -201,8 +201,8 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         self.assertEqual(
             requirements,
             [
-                "azure-ai-projects~=2.3.0",
-                "azure-identity~=1.25.3",
+                "azure-ai-projects~=2.11.0",
+                "azure-identity~=1.27.0",
                 "httpx~=0.28.1",
             ],
         )
@@ -235,7 +235,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         return result, marker_text
 
     def test_fixture_dependency_guard_accepts_exact_canonical_pin(self) -> None:
-        dependency = "agent-framework-core~=1.14.0"
+        dependency = "agent-framework-core~=1.26.0"
         result, marker = self._run_dependency_guard(
             f'[project]\ndependencies = ["{dependency}"]\n', dependency
         )
@@ -243,7 +243,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         self.assertIsNone(marker)
 
     def test_fixture_dependency_guard_writes_exact_failure_marker(self) -> None:
-        dependency = "agent-framework-core~=1.14.0"
+        dependency = "agent-framework-core~=1.26.0"
         result, marker = self._run_dependency_guard(
             '[project]\ndependencies = ["agent-framework-core~=1.12.0"]\n',
             dependency,

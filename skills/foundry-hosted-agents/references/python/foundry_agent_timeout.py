@@ -17,10 +17,10 @@ directly and does NOT accept `timeout=` in 1.8.0 — apply HTTP-layer
 transport timeouts on the underlying client instead.
 
 Requires:
-- agent-framework-core ~= 1.14.0
-- agent-framework-foundry ~= 1.11.0
-- azure-ai-projects ~= 2.3.0
-- azure-identity ~= 1.25.3
+- agent-framework-core ~= 1.26.0
+- agent-framework-foundry ~= 1.16.2
+- azure-ai-projects ~= 2.11.0
+- azure-identity ~= 1.27.0
 - Environment variables: FOUNDRY_PROJECT_ENDPOINT, AGENT_NAME
 
 Usage:

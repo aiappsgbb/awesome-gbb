@@ -21,7 +21,7 @@ azure-ai-agentserver-responses==2.4.0
 2.4.0 requires `azure-ai-agentserver-core>=2.3.0,<3`.
 
 This is a separate profile from the MAF container profile in SKILL.md
-(`agent-framework-foundry-hosting==1.0.0b260813`). Since 2026-11-29 that profile
+(`agent-framework-foundry-hosting==1.0.0b261112`). Since 2026-11-29 that profile
 pins the same GA Agent Server line (`core~=2.3.0`, `responses~=2.4.0`,
 `invocations~=1.3.0`), but resilience is still documented only for handlers
 written against the Agent Server SDK directly, not through the MAF hosting

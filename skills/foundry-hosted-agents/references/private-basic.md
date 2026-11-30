@@ -189,8 +189,8 @@ Complete the [early capability gate](deployment-preflight.md#early-capability-ev
 before building/publishing. Retain its profile/toolchain and artifact-provenance
 receipt alongside setup evidence. Do not infer adoption from the skill version.
 
-Use a dedicated local management venv with `azure-ai-projects~=2.3.0`,
-`azure-identity~=1.25.3`, `httpx~=0.28.1` and `PyYAML~=6.0`. Never update a global
+Use a dedicated local management venv with `azure-ai-projects~=2.11.0`,
+`azure-identity~=1.27.0`, `httpx~=0.28.1` and `PyYAML~=6.0`. Never update a global
 SDK or mix this environment with the container's canonical dependencies.
 In the commands below `$PYTHON` is that venv interpreter and `$REFS` is the
 absolute path to this skill's `references` directory. `$WORK` must not exist.
