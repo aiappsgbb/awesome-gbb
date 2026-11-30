@@ -11,6 +11,9 @@ every PR that touches `skills/**` and rejects:
   3. SKILL.md body edits          — without `[skill-rewrite]` opt-in
   4. Non-PATCH version bumps      — for metadata-only PRs
   5. Description length > 1024    — AGENTS.md § 2.3
+  6. Stale test-fixture floors     — a pin package bump whose skill fixture
+                                     still installs a lower floor, without
+                                     `[fixture-floor-hold]` opt-in
 
 The gate reads ALL commit messages on the PR branch (not just the head
 commit) for opt-in tags — any commit on the branch with the tag is
@@ -58,6 +61,7 @@ OPT_IN_MULTI_SKILL = "[multi-skill]"
 OPT_IN_SCRUB_CANON = "[scrub-canon]"
 OPT_IN_SKILL_REWRITE = "[skill-rewrite]"
 OPT_IN_AUDIT = "[audit-2026-Q2]"
+OPT_IN_FIXTURE_FLOOR_HOLD = "[fixture-floor-hold]"
 
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 MAX_DESCRIPTION_CHARS = 1024
@@ -327,13 +331,129 @@ def gate_audit_tag_requires_audit_trail(
     return errors
 
 
+_SPEC_ITEM = r"(?:~=|==|>=|<=|!=|<|>)\s*\d[0-9A-Za-z.*+!]*"
+_LOWER_BOUND_OPS = ("~=", "==", ">=", ">")
+
+
+def _pin_package_versions(text: str | None) -> dict[str, str]:
+    if not text:
+        return {}
+    fm = parse_fm(text)
+    if not fm:
+        return {}
+    out: dict[str, str] = {}
+    for pkg in fm.get("packages") or []:
+        if isinstance(pkg, dict) and pkg.get("source", "pypi") == "pypi":
+            name, version = pkg.get("name"), pkg.get("version")
+            if isinstance(name, str) and version is not None:
+                out[name] = re.sub(r"^(?:~=|==)\s*", "", str(version).strip())
+    return out
+
+
+def fixture_specifiers(text: str, package: str) -> list[str]:
+    """Return every pip specifier string for `package` found in `text`.
+
+    Matching follows PEP 503 name normalization (case, `-`/`_`/`.`).
+    Shell-variable specifiers such as `~=${PINNED_VERSION}` are ignored.
+    """
+    name = "[-_.]+".join(re.escape(part) for part in re.split(r"[-_.]+", package))
+    pattern = re.compile(
+        rf"(?<![A-Za-z0-9._-]){name}(?:\[[^\]]*\])?\s*"
+        rf"({_SPEC_ITEM}(?:\s*,\s*{_SPEC_ITEM})*)",
+        re.IGNORECASE,
+    )
+    return [re.sub(r"\s+", "", m.group(1)) for m in pattern.finditer(text)]
+
+
+def stale_floor(spec: str, new_version: str) -> bool:
+    """True when `spec` has a lower bound below the refreshed pin version.
+
+    A fixture whose floor (`~=`, `==`, `>=`, `>`) is below the new pin would
+    keep proving the old release on the live leg. Specs without a lower bound
+    or with unparseable versions are not judged.
+    """
+    target = _version_key(new_version)
+    if target is None:
+        return False
+    lowers = []
+    for item in spec.split(","):
+        op = next((o for o in _LOWER_BOUND_OPS if item.startswith(o)), None)
+        if op is None or "*" in item:
+            continue
+        key = _version_key(item[len(op):])
+        if key is None:
+            return False
+        lowers.append(key)
+    return bool(lowers) and max(lowers) < target
+
+
+def _version_key(version: str) -> tuple | None:
+    """Dependency-free ordering key: numeric release, then pre-release
+    suffixes sort before the final release (1.0.0b1 < 1.0.0)."""
+    m = re.match(r"^(\d+(?:\.\d+)*)(.*)$", version.strip())
+    if not m:
+        return None
+    release = tuple(int(x) for x in m.group(1).split("."))
+    release += (0,) * (6 - len(release))
+    suffix = m.group(2)
+    return (release, 0 if suffix else 1, suffix)
+
+
+def gate_fixture_floor_follows_pin(
+    files: list[str], opts: set[str], base: str
+) -> list[str]:
+    """A pin package bump must also raise that package's floor in the skill's
+    test fixture, so the live CI leg proves the refreshed release."""
+    if OPT_IN_FIXTURE_FLOOR_HOLD in opts:
+        return []
+    errors: list[str] = []
+    for f in files:
+        m = PIN_FILE_RE.match(f)
+        if not m:
+            continue
+        pin_path = REPO_ROOT / f
+        if not pin_path.exists():
+            continue
+        old = _pin_package_versions(file_at_revision(base, f))
+        new = _pin_package_versions(pin_path.read_text(encoding="utf-8"))
+        bumped = {n: v for n, v in new.items() if n in old and old[n] != v}
+        if not bumped:
+            continue
+        fixture_dir = REPO_ROOT / "skills" / m.group(1) / "test-fixture"
+        if not fixture_dir.is_dir():
+            continue
+        for fixture in sorted(p for p in fixture_dir.rglob("*") if p.is_file()):
+            try:
+                text = fixture.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            rel = fixture.relative_to(REPO_ROOT).as_posix()
+            for package, version in sorted(bumped.items()):
+                for spec in fixture_specifiers(text, package):
+                    if stale_floor(spec, version):
+                        errors.append(
+                            f"❌ {rel}: `{package}{spec}` still installs a floor below "
+                            f"the refreshed pin {version}. Raise it (e.g. `~={version}`) "
+                            "so the live leg proves the new release (AGENTS.md § 9.4), "
+                            f"or add `{OPT_IN_FIXTURE_FLOOR_HOLD}` to a commit message "
+                            "with the reason the fixture must stay older."
+                        )
+    return errors
+
+
 # ──────────────────────────── main ──────────────────────────────────
 
 
 def collect_opt_ins(messages: Iterable[str]) -> set[str]:
     blob = "\n".join(messages)
     opts: set[str] = set()
-    for opt in (OPT_IN_MULTI_SKILL, OPT_IN_SCRUB_CANON, OPT_IN_SKILL_REWRITE, OPT_IN_AUDIT):
+    for opt in (
+        OPT_IN_MULTI_SKILL,
+        OPT_IN_SCRUB_CANON,
+        OPT_IN_SKILL_REWRITE,
+        OPT_IN_AUDIT,
+        OPT_IN_FIXTURE_FLOOR_HOLD,
+    ):
         if opt in blob:
             opts.add(opt)
     return opts
@@ -384,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
     errors.extend(gate_patch_only_for_metadata_diff(files, opts, args.base))
     errors.extend(gate_description_length(files, args.base))
     errors.extend(gate_audit_tag_requires_audit_trail(files, opts))
+    errors.extend(gate_fixture_floor_follows_pin(files, opts, args.base))
 
     if errors:
         print(f"\n❌ {len(errors)} gate violation(s):\n", file=sys.stderr)
