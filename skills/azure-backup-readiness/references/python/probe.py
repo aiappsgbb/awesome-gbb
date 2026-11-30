@@ -67,7 +67,7 @@ from typing import Any
 
 from azure.identity import DefaultAzureCredential
 from azure.mgmt.recoveryservices import RecoveryServicesClient
-from azure.mgmt.recoveryservicesbackup.activestamp import RecoveryServicesBackupClient
+from azure.mgmt.recoveryservicesbackup import RecoveryServicesBackupClient
 from azure.mgmt.dataprotection import DataProtectionMgmtClient
 
 
