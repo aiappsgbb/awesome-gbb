@@ -719,6 +719,65 @@ def _package_hold(pin: PinFile, pkg: dict[str, Any], latest: str) -> str | None:
     return None  # referenced KI missing or not open → fail-open
 
 
+def _normalize_pkg(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+_PINNED_VERSION_BINDING_RE = re.compile(
+    r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*(?:~=|==|>=)\s*\$\{?PINNED_VERSION\b"
+)
+
+
+def pinned_version_package(script: str) -> str | None:
+    """Return the normalized package whose specifier `PINNED_VERSION` drives.
+
+    None when the script has no such binding or binds it to several packages
+    (ambiguous: a suggestion would be wrong for at least one of them).
+    """
+    names = {_normalize_pkg(m.group(1)) for m in _PINNED_VERSION_BINDING_RE.finditer(script)}
+    return names.pop() if len(names) == 1 else None
+
+
+def script_installs_package(script: str, name: str) -> bool:
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9._-])([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*(?:~=|==|>=|<=|<|>|!=)"
+    )
+    target = _normalize_pkg(name)
+    return any(_normalize_pkg(m.group(1)) == target for m in pattern.finditer(script))
+
+
+def validation_instruction(pin: PinFile, name: str, latest: str) -> str:
+    """Tell the refresher how to re-validate `name` without mis-targeting
+    PINNED_VERSION when that variable caps a different package."""
+    validation = pin.fm.get("validation")
+    script = validation.get("script") if isinstance(validation, dict) else None
+    script = script if isinstance(script, str) else ""
+    bound = pinned_version_package(script)
+    if bound == _normalize_pkg(name):
+        return (
+            "Run the pin file's `validation.script` with "
+            f"`PINNED_VERSION={latest}` to verify the skill still "
+            "works against the new release."
+        )
+    caveat = (
+        f" Do NOT set `PINNED_VERSION` for this refresh: in this script it caps "
+        f"`{bound}`, not `{name}`."
+        if bound
+        else ""
+    )
+    if script_installs_package(script, name):
+        return (
+            f"Update the literal `{name}` specifier in `validation.script` to "
+            f"`~={latest}`, then run the script to verify the skill still works "
+            f"against the new release.{caveat}"
+        )
+    return (
+        f"`validation.script` does not install `{name}`; bump the pin, run the "
+        "script unchanged, and rely on the live fixture leg (if any) for "
+        f"runtime proof.{caveat}"
+    )
+
+
 def detect_pkg_drift(pin: PinFile) -> list[Signal]:
     """Detect meaningful PyPI package drift.
 
@@ -795,9 +854,7 @@ def detect_pkg_drift(pin: PinFile) -> list[Signal]:
                 f"- **Latest**: `{name}=={latest}`",
                 f"- **Changelog**: {pkg.get('upstream_changelog', '(none)')}",
                 "",
-                "Run the pin file's `validation.script` with "
-                f"`PINNED_VERSION={latest}` to verify the skill still "
-                "works against the new release.",
+                validation_instruction(pin, name, latest),
                 "",
                 "### ⚠️ Surgical edits only — no search-and-replace",
                 "",
