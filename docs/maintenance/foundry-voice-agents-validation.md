@@ -2,8 +2,10 @@
 
 Status: **unreleased candidate; functional voice and manual service correlation
 PASS, metadata-only tracing FAIL; current-head CI reported in the PR**.
-The capability is Foundry Agent Service public preview, not a change to the
-existing Voice Live API contract. No waiver from another PR applies.
+Voice agents in Foundry Agent Service are generally available, with some features
+(GPT Live, inline subagents, SIP, campaigns, post-call delivery) still in preview;
+this is not a change to the existing Voice Live API contract. No waiver from
+another PR applies. The 2026-12-01 SDK refresh is recorded at the end.
 
 ## Source and environment
 
@@ -134,3 +136,43 @@ actual committed diff against freshly fetched main. Both PR and anticipated
 push-main selection must remain Voice-only or narrowly justified. No full
 catalog dispatch, unrelated CI rewrite, check bypass or historical-PASS reuse.
 Required checks remain `gate`, `validate-pins`, `validate`, and `smoke-result`.
+
+## SDK refresh to Projects 2.11.0 on 2026-12-01
+
+Freshness refresh for Projects 2.7.0 → 2.11.0 and Identity 1.25.3 → 1.27.0.
+The exact closure was relocked (OpenAI 3.16.1 → 3.58.0, httpx2 2.13.0 → 2.16.2,
+plus patch updates); no package was added or removed. Projects 2.11.0 moved
+the realtime and conversation operations from `.beta.voice_agents` to
+`.voice_agents` and renamed the async connection classes to
+`AsyncRealtimeConnection` / `AsyncRealtimeConnectionManager`; the references,
+fixture and offline tests were migrated. Offline: 44 tests and `pip check` passed
+on macOS Python 3.13; Linux 3.12 coverage comes from the PR checks.
+
+Live run, Python 3.13 on macOS, AzureCliCredential with tenant isolation, in a
+**new disposable** AIServices account and project in Sweden Central created for
+this run (local authentication disabled, no AppInsights connection), managed
+`gpt-realtime`, the same three fixed synthetic Speech utterances. The run owner
+held only Foundry User and Cognitive Services User on that account.
+
+| Surface | Result | Evidence boundary |
+|---|---|---|
+| Opt-in-free GA handshake | FAIL (HTTP 403) | First canonical run without `allow_preview`; agent creation succeeded, the realtime WebSocket handshake returned 403. A probe on one new agent then got 403 without the opt-in, `session.created` with it, and 403 again without it. Cleanup verified for both. Scoped to this account/region/date, not a general service claim |
+| Startup greeting, audio, function tool | PASS | Canonical fixture with the opt-in restored; three sessions, three `get_demo_hours({})` calls |
+| Interruption/redirect | PASS | Active-audio barge-in observed, completed short hours answer |
+| No-storage baseline | PASS | Returned conversation not retrievable |
+| Stored readback | PASS | Caller text 42 characters, final assistant transcript 61 characters, 251,952 stereo frames; text checked in memory only |
+| Fixture cleanup | PASS | Both agents, their versions and the stored conversation deleted with not-found verified; local WAVs removed |
+| Tracing | NOT EXERCISED | Privacy preflight found no configured tracing; no binding, role or exporter created |
+
+Observed usage was 2,926 total tokens across response usage records. Client
+VAD-event-receipt to first-audio-receipt was approximately 0.30-1.03 seconds
+(same measurement boundary as above, not service TTFA).
+
+Resource lifecycle (AGENTS.md § 2.10): a run-owned resource group, account,
+project and two account-scoped role assignments were created with owner, purpose,
+run ID and expiry tags and a private inventory. Both role assignments were
+deleted, the resource group was deleted and the soft-deleted account purged.
+Verified by authenticated reads: resource group existence false, the account
+absent from the deleted-accounts list, and no resources or groups carrying the
+run tag. Identifiers remain in the private inventory.
+

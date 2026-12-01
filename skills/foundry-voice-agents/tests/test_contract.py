@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import wave
 
 from azure.ai.projects import models
-from azure.ai.projects.aio.operations import AsyncBetaRealtimeConnection
+from azure.ai.projects.aio.operations import AsyncRealtimeConnection
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,7 +113,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_download_not_just_reference(self):
         client = MagicMock()
-        ops = client.beta.voice_agents.conversations
+        ops = client.voice_agents.conversations
         ops.get_audio.return_value = models.VoiceRecording({"blob_uri": None})
         ops.download_audio.return_value = iter([b"RIFF", b"audio"])
         self.assertEqual(read_audio(client, "agent", "conversation", Consent(read_audio=True)), b"RIFFaudio")
@@ -124,7 +124,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_delete_requires_supported_absence(self):
         client = MagicMock()
-        ops = client.beta.voice_agents.conversations
+        ops = client.voice_agents.conversations
         with self.assertRaisesRegex(RuntimeError, "not been verified"):
             delete_conversation(client, "agent", "conversation", Consent(delete=True))
         ops.get.side_effect = HttpResponseError(message="unauthorized", response=None)
@@ -152,7 +152,7 @@ class LifecycleTests(unittest.TestCase):
     def test_connect_explicit_store_no_version_invention(self):
         client = MagicMock()
         connect(client, "agent", "session", Consent())
-        client.beta.voice_agents.realtime.connect.assert_called_once_with(
+        client.voice_agents.realtime.connect.assert_called_once_with(
             agent_name="agent", agent_session_id="session", extra_query={"store": "false"}
         )
 
@@ -181,7 +181,7 @@ class LifecycleTests(unittest.TestCase):
             inspect.signature(client.agents.list_versions).bind(agent_name="owned")
             inspect.signature(client.agents.delete).bind(agent_name="owned")
             inspect.signature(client.agents.delete_version).bind("owned", "1")
-            inspect.signature(client.beta.voice_agents.conversations.download_audio).bind("owned", "conversation")
+            inspect.signature(client.voice_agents.conversations.download_audio).bind("owned", "conversation")
 
 
 class EventTests(unittest.IsolatedAsyncioTestCase):
@@ -303,7 +303,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
                         "content_index": 0, "delta": "AQACAA=="}),
             "",
         ))
-        connection = AsyncBetaRealtimeConnection(socket, MagicMock())
+        connection = AsyncRealtimeConnection(socket, MagicMock())
         decoded = await connection.recv()
         self.assertIsInstance(decoded, models.RealtimeServerEventResponseAudioDelta)
         self.assertEqual(decoded.delta, b"\x01\x00\x02\x00")
@@ -311,7 +311,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
     async def test_real_sdk_encodes_pcm_and_function_output(self):
         socket = MagicMock()
         socket.send_str = AsyncMock()
-        connection = AsyncBetaRealtimeConnection(socket, MagicMock())
+        connection = AsyncRealtimeConnection(socket, MagicMock())
         await connection.input_audio_buffer.append(audio=b"\x01\x00\x02\x00")
         sent = json.loads(socket.send_str.call_args.args[0])
         self.assertEqual(sent["type"], "input_audio_buffer.append")
