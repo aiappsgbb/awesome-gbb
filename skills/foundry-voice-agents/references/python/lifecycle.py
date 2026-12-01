@@ -6,7 +6,7 @@ Call only within an explicitly approved live scope; importing does no I/O.
 
 from azure.ai.projects import AIProjectClient, models
 from azure.ai.projects.aio import AIProjectClient as AsyncAIProjectClient
-from azure.ai.projects.aio.operations import AsyncBetaRealtimeConnectionManager
+from azure.ai.projects.aio.operations import AsyncRealtimeConnectionManager
 from azure.core.exceptions import ResourceNotFoundError
 
 from definition import Consent, require_consent
@@ -23,10 +23,10 @@ def require_version(client: AIProjectClient, name: str, version: str) -> models.
 
 def connect(
     client: AsyncAIProjectClient, name: str, session_id: str, consent: Consent
-) -> AsyncBetaRealtimeConnectionManager:
+) -> AsyncRealtimeConnectionManager:
     # The SDK has no explicit version argument here. Use an isolated agent name
     # with no concurrent writers and check the latest version before AND after.
-    return client.beta.voice_agents.realtime.connect(
+    return client.voice_agents.realtime.connect(
         agent_name=name,
         agent_session_id=session_id,
         extra_query={"store": "true" if consent.store else "false"},
@@ -37,18 +37,18 @@ def read_transcript(
     client: AIProjectClient, name: str, conversation: str, consent: Consent
 ) -> list[models.RealtimeConversationItem]:
     require_consent(consent.read_transcript, "stored transcript readback")
-    return list(client.beta.voice_agents.conversations.list_items(name, conversation, order="asc"))
+    return list(client.voice_agents.conversations.list_items(name, conversation, order="asc"))
 
 
 def read_audio(
     client: AIProjectClient, name: str, conversation: str, consent: Consent
 ) -> bytes:
     require_consent(consent.read_audio, "stored audio readback")
-    recording = client.beta.voice_agents.conversations.get_audio(name, conversation)
+    recording = client.voice_agents.conversations.get_audio(name, conversation)
     if recording.blob_uri:
         raise RuntimeError("BYO storage URI requires a separately approved storage download path")
     audio = bytearray()
-    for chunk in client.beta.voice_agents.conversations.download_audio(name, conversation):
+    for chunk in client.voice_agents.conversations.download_audio(name, conversation):
         audio.extend(chunk)
         if len(audio) > 24_000 * 2 * 2 * 120:
             raise RuntimeError("Stored audio exceeds the two-minute stereo readback limit")
@@ -59,9 +59,9 @@ def read_audio(
 
 def delete_conversation(client: AIProjectClient, name: str, conversation: str, consent: Consent) -> None:
     require_consent(consent.delete, "delete the inventoried conversation and audio")
-    client.beta.voice_agents.conversations.delete(name, conversation)
+    client.voice_agents.conversations.delete(name, conversation)
     try:
-        client.beta.voice_agents.conversations.get(name, conversation)
+        client.voice_agents.conversations.get(name, conversation)
     except ResourceNotFoundError:
         return
     raise RuntimeError("Conversation deletion has not been verified")

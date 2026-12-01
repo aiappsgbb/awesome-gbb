@@ -261,7 +261,7 @@ def run(args) -> None:
                     save_pcm(directory / output, result.audio, consent)
                     if not stored and result.conversation_id:
                         try:
-                            client.beta.voice_agents.conversations.get(name, result.conversation_id)
+                            client.voice_agents.conversations.get(name, result.conversation_id)
                         except ResourceNotFoundError:
                             record["persistence_disabled"] = "verified_not_stored"
                         else:
@@ -323,7 +323,7 @@ def run(args) -> None:
                         owned["cleanup"] = "verified_absent"
                         persist()
                         continue
-                    conversations = list(client.beta.voice_agents.conversations.list(owned["name"]))
+                    conversations = list(client.voice_agents.conversations.list(owned["name"]))
                     owned["conversation_ids"] = [c.id for c in conversations]
                     versions = list(client.agents.list_versions(agent_name=owned["name"]))
                     if any(v.metadata.get("voice_acceptance_run") != run_id for v in versions):

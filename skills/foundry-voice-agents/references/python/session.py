@@ -13,7 +13,7 @@ import re
 import time
 import wave
 
-from azure.ai.projects.aio.operations import AsyncBetaRealtimeConnection
+from azure.ai.projects.aio.operations import AsyncRealtimeConnection
 from azure.ai.projects import models
 
 from definition import Consent, require_consent
@@ -122,7 +122,7 @@ class TurnCollector:
     async def accept(
         self,
         event: models.RealtimeServerEvent | dict[str, object],
-        conn: AsyncBetaRealtimeConnection,
+        conn: AsyncRealtimeConnection,
     ) -> bool:
         if isinstance(event, models.RealtimeServerEventError):
             diagnostic = error_diagnostic(event)
@@ -228,7 +228,7 @@ class TurnCollector:
         return False
 
 
-async def send_pcm(conn: AsyncBetaRealtimeConnection, pcm: bytes) -> None:
+async def send_pcm(conn: AsyncRealtimeConnection, pcm: bytes) -> None:
     if not pcm or len(pcm) % 2 or len(pcm) > MAX_INPUT_BYTES:
         raise ValueError("Invalid PCM16 input")
     # Trailing silence closes the server-VAD turn; never also commit/create it.
@@ -239,7 +239,7 @@ async def send_pcm(conn: AsyncBetaRealtimeConnection, pcm: bytes) -> None:
 
 
 async def exchange(
-    conn: AsyncBetaRealtimeConnection,
+    conn: AsyncRealtimeConnection,
     pcm: bytes,
     *,
     interruption: bytes | None = None,

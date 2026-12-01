@@ -27,7 +27,8 @@ class PackagingTests(unittest.TestCase):
         for package in pins["packages"]:
             self.assertEqual(metadata.version(package["name"]), package["version"])
             self.assertEqual(constraints[package["name"]], package["version"])
-        self.assertIn("azure-ai-projects[voice]==2.7.0", requirements)
+        projects = next(p for p in pins["packages"] if p["name"] == "azure-ai-projects")
+        self.assertIn(f"azure-ai-projects[voice]=={projects['version']}", requirements)
         self.assertNotIn("agent-framework", requirements)
         self.assertEqual(metadata.version("PyYAML"), "6.0.3")
 

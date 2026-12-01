@@ -2,7 +2,8 @@
 name: foundry-voice-agents
 description: >
   Unreleased draft for service-native voice-based prompt agents in Microsoft
-  Foundry Agent Service public preview. Uses a standalone Azure AI Projects
+  Foundry Agent Service (generally available; some voice features preview).
+  Uses a standalone Azure AI Projects
   voice client, not a hosted speech pipeline. USE FOR: Foundry voice agent,
   kind voice, prompt-voice, managed voice model, voice agent greeting, synthetic
   audio turn, voice function tool, barge-in, voice conversation storage.
@@ -10,7 +11,7 @@ description: >
   custom hosted voice pipelines, telephony, WebRTC implementation, batch
   speech, or existing Agent Framework dependency upgrades.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Foundry voice agents
@@ -23,10 +24,13 @@ Existing synthetic traces have a one-run, owner-accepted 30-day retention
 exception; new trace capture is not authorized by that exception. Current-head
 targeted CI outcomes are recorded in the PR; see the
 [validation record](../../docs/maintenance/foundry-voice-agents-validation.md).
-Do not represent this candidate as production-ready. The service
-capability is public preview, with no preview SLA; the SDK's stable package
-version does not make the service GA. Each live run requires an authorized
-scope, synthetic data controls and owned-resource cleanup.
+A 2026-12-01 refresh to Projects 2.11.0 repeated the synthetic lifecycle on
+the promoted `.voice_agents` SDK surface; see the validation record. Do not
+represent this candidate as production-ready. Voice agents are generally available, but GPT Live, inline
+subagents, SIP, campaigns and post-call delivery remain preview (no SLA); this
+skill uses none of them. It still sends the voice preview opt-in because the GA
+handshake without it was rejected in the tested environment (see below). Each
+live run requires an authorized scope, synthetic data controls and owned-resource cleanup.
 
 ## Scope and prerequisites
 
@@ -39,7 +43,7 @@ phone binding, outbound call, phone number or telephony licensing is included.
 
 For an authorized live test, establish the exact project, tenant, identity,
 region, model availability, network path, audio source, any user-declared spending
-limit, owner, expiry and deletion authority. Public preview documentation is
+limit, owner, expiry and deletion authority. Service documentation is
 not evidence of tenant rollout. The documented author/invoker prerequisite is
 Foundry User on the project; this skill does not grant roles or authenticate
 automatically. An already approved credential chain is required for live commands.
@@ -48,9 +52,9 @@ protected audio URLs. Use private run artifacts for identifiers and failures.
 
 The supported candidate environment is **Python 3.12** (structured concurrency); the upstream
 SDK itself supports 3.10+. Keep this dedicated management/client environment
-separate from existing agent runtimes. `requirements.txt` fixes Projects **2.7.0**
-with the `voice` extra and Identity **1.25.3**. `constraints.txt` records the exact
-resolved closure, including OpenAI 3.16.1 and httpx2 2.13.0, for this candidate.
+separate from existing agent runtimes. `requirements.txt` fixes Projects **2.11.0**
+with the `voice` extra and Identity **1.27.0**. `constraints.txt` records the exact
+resolved closure, including OpenAI 3.58.0 and httpx2 2.16.2, for this candidate.
 These are enabling dependencies only, not approval to upgrade another skill.
 No microphone package is installed.
 
@@ -159,9 +163,16 @@ errors and incomplete responses fail. Partial audio is not success.
 
 ## Versioning and conversation privacy
 
-`AIProjectClient(..., allow_preview=True)` enables voice definitions through
-`.agents`; voice sessions/conversations use `.beta.voice_agents`. Let Projects
-2.7.0 use its `v1` route and voice feature header. Do not copy a Voice Live
+`AIProjectClient(..., allow_preview=True)` creates voice definitions through
+`.agents`; voice sessions/conversations use the `.voice_agents` operations
+(Projects 2.11.0 moved them out of `.beta` and renamed the async connection
+classes to `AsyncRealtimeConnection` / `AsyncRealtimeConnectionManager`).
+The SDK documents that GA voice sessions need no opt-in, but on 2026-12-01 a
+new Sweden Central project rejected the realtime WebSocket handshake with HTTP
+403 without it, while the same agent and identity connected with
+`allow_preview=True` (which adds `Foundry-Features: VoiceAgents=V1Preview`).
+Keep `allow_preview=True` until a live run proves the opt-in-free path in your
+region. Let Projects use its `v1` route. Do not copy a Voice Live
 date-based API version, hand-build a token-bearing WebSocket URL or pass secrets
 through `extra_query`.
 
@@ -285,17 +296,20 @@ actual caller/assistant text, audio, tool, barge-in and verified cleanup. Error
 diagnostics retain only validated type/code/parameter/event/request identifiers;
 free-form service messages, transcripts and credential values are excluded.
 
-Authoritative sources checked 2026-09-24:
+Authoritative sources checked 2026-09-24; GA status and preview-feature list
+rechecked 2026-12-01 in the
+[voice agents overview](https://learn.microsoft.com/azure/foundry/agents/overview#general-availability-and-preview-features):
 
 - [Create a voice-based prompt agent](https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-voice-agent).
 - [Configure a voice agent](https://learn.microsoft.com/azure/foundry/agents/how-to/configure-voice-agent).
 - [Voice tracing, monitoring and evaluation](https://learn.microsoft.com/azure/foundry/agents/concepts/voice-agent-observability).
 - [azure.yaml voice-service reference](https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference#voice-agents).
-- [Projects 2.7.0 release source](https://github.com/Azure/azure-sdk-for-python/tree/azure-ai-projects_2.7.0/sdk/ai/azure-ai-projects).
+- [Projects 2.11.0 release source](https://github.com/Azure/azure-sdk-for-python/tree/azure-ai-projects_2.11.0/sdk/ai/azure-ai-projects)
+  and its [CHANGELOG](https://github.com/Azure/azure-sdk-for-python/blob/azure-ai-projects_2.11.0/sdk/ai/azure-ai-projects/CHANGELOG.md).
 
 Offline checks exercise SDK serialization, typed event reduction, WAV handling,
 tool sequencing, consent gates, version drift and deletion verification using
-fake transports/clients. They do not prove Azure authentication, preview rollout,
+fake transports/clients. They do not prove Azure authentication, regional rollout,
 audio quality, latency, trace correlation, live cleanup or azd deployment.
 The canonical [`live_acceptance.py`](test-fixture/live_acceptance.py) completed
 the synthetic audio/tool/interruption/storage lifecycle on the supported SDK
