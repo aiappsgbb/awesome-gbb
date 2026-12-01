@@ -5,10 +5,11 @@ and costs $200-2,500/mo at baseline depending on profile — failing
 mid-deploy because of a missing provider or quota is expensive.
 
 This checklist targets pinned commit
-`63f0f812474e713916dc909494d655246783a1d9`, which is build-validated and
-live-validated for lean deployment plus core API-key gateway traffic. Positive
-client-credentials JWT validation remains tenant-policy-dependent; see
-`live-audit-notes.md`.
+`62bec276fa79caf133db752259b7b1b6479e1647`, which is build-validated; its Access
+Contracts were tested live against an existing hub. The lean deployment plus
+core API-key gateway traffic was live-validated at the previous pin
+`63f0f812474e713916dc909494d655246783a1d9`. Positive client-credentials JWT
+validation remains tenant-policy-dependent; see `live-audit-notes.md`.
 
 ---
 

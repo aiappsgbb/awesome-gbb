@@ -7,45 +7,46 @@ upstream:
   type: github_repo
   repo: Azure-Samples/ai-hub-gateway-solution-accelerator
   ref: citadel-v1
-  pinned_sha: 63f0f812474e713916dc909494d655246783a1d9
+  pinned_sha: 62bec276fa79caf133db752259b7b1b6479e1647
   pinned_commit_message: |
-    Merge pull request #152 from mohamedsaif/citadel-v1
+    Merging changes to main with citadel-v1 branch (#164)
   license: MIT
   notes: |
     The Citadel Governance Hub — Layer 1 of the AI Citadel Platform.
-    The pinned SHA and Bicep entry points are build-validated. A lean Azure
-    deployment and core APIM gateway smoke passed on 2026-08-19. Positive
-    client-credentials JWT validation remains blocked by the validation
-    tenant's Conditional Access policy. This remains issue_only.
+    The pinned SHA and Bicep entry points are build-validated (2026-12-01).
+    The full lean deployment and core APIM smoke were last run at the
+    previous pin 63f0f81 (2026-08-19); at this pin a deployed hub was
+    compared read-only and a temporary Access Contract was tested live.
+    Positive client-credentials JWT remains unverified. This remains issue_only.
 
 docs_to_revalidate:
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/citadel-v1
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/validation/README.md
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/bicep/infra/citadel-access-contracts/README.md
-  - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-routing-architecture.md
+  - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-access-guide.md
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/pii-masking-apim.md
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/network-approach.md
 
 known_issues:
   - id: KI-001
     description: GPT-5.4 family models reject max_tokens — use max_completion_tokens
-    upstream_url: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/issues/1
+    upstream_url: null
     status: open
     workaround_location: SKILL.md § 11 "Known issues" item 1
   - id: KI-002
     description: APIM subscription header is api-key (not Ocp-Apim-Subscription-Key)
-    upstream_url: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/issues/2
+    upstream_url: null
     status: open
     workaround_location: SKILL.md § 11 item 2
   - id: KI-003
     description: Bicep BCP318 module-nullable warnings (intentional pattern)
-    upstream_url: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/issues/3
+    upstream_url: null
     status: open
     workaround_location: SKILL.md § 11 item 3
   - id: KI-004
     description: Sub-level azd up can fail twice on first run (RBAC/APIM warm-up)
-    upstream_url: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/issues/4
+    upstream_url: null
     status: open
     workaround_location: SKILL.md § 11 item 4
 
@@ -59,7 +60,7 @@ validation:
     # Manual build-only validator. issue_only + runnable:false is intentional:
     # the complete skill contract still requires a human live Azure deployment.
     set -euo pipefail
-    PINNED_SHA="${PINNED_SHA:-63f0f812474e713916dc909494d655246783a1d9}"
+    PINNED_SHA="${PINNED_SHA:-62bec276fa79caf133db752259b7b1b6479e1647}"
     WORKDIR="$(mktemp -d)"
     trap 'rm -rf "$WORKDIR"' EXIT
     git clone --filter=blob:none --no-checkout \
@@ -79,11 +80,11 @@ validation:
     echo "BICEP_BUILD_OK=$(wc -c < "$WORKDIR/main.json" | tr -d ' ')"
     echo "BICEPPARAM_BUILD_OK=$(wc -c < "$WORKDIR/main.parameters.json" | tr -d ' ')"
   expected_output:
-    - "PINNED_SHA_OK=63f0f812474e713916dc909494d655246783a1d9"
+    - "PINNED_SHA_OK=62bec276fa79caf133db752259b7b1b6479e1647"
     - "BICEP_BUILD_OK="
     - "BICEPPARAM_BUILD_OK="
 
-last_validated: 2026-08-19
+last_validated: 2026-12-01
 validated_by: copilot-bot
 known_issues_count: 4
 ---
@@ -94,11 +95,11 @@ known_issues_count: 4
 |-------|-------|
 | **Repo** | `Azure-Samples/ai-hub-gateway-solution-accelerator` |
 | **Branch** | `citadel-v1` |
-| **Pinned commit SHA** | `63f0f812474e713916dc909494d655246783a1d9` |
-| **Pinned commit message** | `Merge pull request #152 from mohamedsaif/citadel-v1` |
+| **Pinned commit SHA** | `62bec276fa79caf133db752259b7b1b6479e1647` |
+| **Pinned commit message** | `Merging changes to main with citadel-v1 branch (#164)` |
 | **License** | MIT (Microsoft) |
 | **azd template name** | `ai-citadel-governance-hub` |
-| **Bicep entry** | `bicep/infra/main.bicep` (~59 KB) |
+| **Bicep entry** | `bicep/infra/main.bicep` (~32 KB, subscription scope) → `resources.bicep` (~60 KB, resource-group scope) |
 | **Bicep param entry** | `bicep/infra/main.bicepparam` (~17 KB, ~80 envs) |
 | **Single azd service** | `usageProcessingLogicApp` (Logic App / Function, JS) |
 
@@ -109,7 +110,7 @@ The branch is the freshness signal, not the deployment input. `azd init
 between runs. Materialize the exact SHA and run `azd` from that checkout:
 
 ```bash
-PINNED_SHA="63f0f812474e713916dc909494d655246783a1d9"
+PINNED_SHA="62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout \
   https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator \
   citadel-hub
@@ -121,8 +122,13 @@ cd citadel-hub
 
 ## Validation boundary
 
-- **Current pin:** exact checkout, both Bicep entry points, lean Azure
-  deployment, APIM model discovery, and chat inference succeeded.
+- **Current pin (`62bec27`, 2026-12-01):** exact checkout and both Bicep
+  entry points build. The deployed hub was compared read-only with this pin,
+  and a temporary Access Contract built from it was tested live (see
+  "Re-pin to 62bec27" below). The hub itself was not redeployed at this pin.
+- **Previous pin (`63f0f81`, 2026-08-19):** exact checkout, both Bicep entry
+  points, lean Azure deployment, APIM model discovery, and chat inference
+  succeeded.
 - **JWT boundary:** a JWT-required Access Contract rejected a missing bearer
   token with HTTP 401. Positive client-credentials token acquisition was
   blocked by the validation tenant's Conditional Access policy, so the
@@ -135,7 +141,59 @@ cd citadel-hub
   below were collected at commit
   `f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4`, not the current pin.
 
-## Build and live core validation as of 2026-08 against current pinned SHA
+## Re-pin to 62bec27 (2026-12-01)
+
+Upstream moved 16 commits. Changes that matter to this skill:
+
+- `main.bicep` is now a subscription-scope wrapper that creates the resource
+  group and calls `resources.bicep` (resource-group scope). A resource-group
+  scope deployment option was added upstream.
+- `main.bicepparam` adds `EXISTING_DNS_ZONE_LOGIC_APP`, `LOGIC_APP_PE_NAME`,
+  `LOGIC_APP_USE_PRIVATE_ENDPOINT` (default `false`) and
+  `LOGIC_APP_PUBLIC_NETWORK_ACCESS` (default `true`); `APIM_SKU` now defaults
+  to `Developer`; the sample model list moves to `gpt-6.1-sol`, `gpt-6-luna`
+  and `gpt-image-2`. Every variable in the three profiles is still read by
+  the new `main.bicepparam`, and all profiles set `APIM_SKU` explicitly.
+- New `developer-vpn/` module and validation notebooks; renamed
+  `guides/put-estimation-guide.md` → `guides/ptu-estimation-guide.md`.
+  `guides/llm-routing-architecture.md` had already been replaced by
+  `guides/llm-access-guide.md` before the previous pin.
+- Policy fragment `set-backend-authorization` changes Foundry path rewrites
+  and drops `api-version` for `openai/v1/` targets. Entra setup renames the
+  gateway app roles to `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`.
+- Access Contracts default Foundry connections to `ProjectManagedIdentity`
+  (see `citadel-spoke-onboarding`).
+
+Build at this pin (Bicep CLI 0.43.8):
+
+```text
+PINNED_SHA_OK=62bec276fa79caf133db752259b7b1b6479e1647
+BICEP_BUILD_OK=5579204
+BICEPPARAM_BUILD_OK=11192
+```
+
+Warnings only; BCP318 is still emitted, so KI-003 still applies.
+
+Read-only comparison with a deployed hub (Sweden Central, StandardV2):
+the `security-handler` fragment matches this pin apart from one comment
+line; `set-backend-authorization` matches the previous pin, so adopting this
+pin's routing change needs a hub redeploy. `JWT-*` named values read
+`not-configured` (hub deployed with `entraAuth=false`). No change was made.
+
+Live checks through a temporary Access Contract on that hub (created,
+tested, deleted and verified absent through reads):
+
+- `max_tokens` against `gpt-6-luna` returned HTTP 400 `unsupported_parameter`
+  ("Use 'max_completion_tokens' instead"): KI-001 still applies.
+- The subscription key in `Ocp-Apim-Subscription-Key` returned HTTP 401 while
+  `api-key` returned HTTP 200: KI-002 still applies.
+- KI-004 was not re-tested (no fresh `azd up`).
+
+The four known issues are local observations, not upstream issues. Their
+former `upstream_url` values pointed at unrelated 2024 upstream pull
+requests #1-#4 and produced false "closed" signals, so they are now `null`.
+
+## Build and live core validation as of 2026-08 at previous pin 63f0f81
 
 ### Bicep build (offline)
 
@@ -173,7 +231,7 @@ after registering it and recreating the failed APIM service, `azd up`
 succeeded. The successful run used the canonical `azure-tenant-isolation`
 bootstrap plus an explicit subscription argument.
 
-### Current-pin live gateway evidence
+### Previous-pin (63f0f81) live gateway evidence
 
 After deploying one personal LLM Access Contract:
 
@@ -199,7 +257,7 @@ bearer token with HTTP 401. Entra setup then exposed two tenant constraints:
 - Conditional Access rejected the client-credentials token request with
   `AADSTS53003`.
 
-Therefore the current pin has live deployment and core gateway evidence, but
+Therefore the previous pin has live deployment and core gateway evidence, but
 not a positive client-credentials dual-auth call. Do not present the missing
 positive JWT evidence as passed.
 
@@ -284,8 +342,8 @@ When upstream advances:
 - `validation/README.md` — recommended notebook execution order, init pattern
 - `bicep/infra/citadel-access-contracts/README.md` — per-team contract Bicep
 - `guides/agent-governance-toolkit-integration.md` — hub + AGT pairing
-- `guides/llm-routing-architecture.md` — deep-dive on backend pool routing
+- `guides/llm-access-guide.md` — LLM access and backend routing (replaces `llm-routing-architecture.md`)
 - `guides/pii-masking-apim.md` — PII anonymize/deanonymize/block policy
 - `guides/citadel-sizing-guide.md` — capacity & cost estimation
-- `guides/put-estimation-guide.md` — PTU sizing for OpenAI workloads
+- `guides/ptu-estimation-guide.md` — PTU sizing for OpenAI workloads
 - `guides/network-approach.md` — hub vs spoke networking decision

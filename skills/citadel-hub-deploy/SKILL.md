@@ -18,7 +18,7 @@ description: >
   Foundry (use foundry-vnet-deploy or microsoft-foundry), tenant isolation
   (use azure-tenant-isolation).
 metadata:
-  version: "1.1.7"
+  version: "1.2.0"
 ---
 
 # Citadel Hub Deploy — Layer 1 Governance Hub
@@ -31,13 +31,15 @@ metadata:
 > awesome-gbb conventions (tenant isolation, MCAPS pilot tagging,
 > spoke-aware networking).
 >
-> **Pinned upstream:** `63f0f812474e713916dc909494d655246783a1d9`;
+> **Pinned upstream:** `62bec276fa79caf133db752259b7b1b6479e1647`;
 > see [`references/upstream-pin.md`](references/upstream-pin.md).
-> **Validation boundary:** the current pin is build-validated and was
-> live-deployed with the lean pilot overlay on 2026-08-19. Core APIM model
-> discovery and chat succeeded. Positive client-credentials JWT validation
-> remains unverified because the validation tenant's Conditional Access policy
-> blocked workload token issuance; see
+> **Validation boundary:** the current pin is build-validated (2026-12-01); a
+> deployed hub was compared read-only with it and a temporary Access Contract
+> built from it passed live gateway and Foundry managed-identity tests. The
+> full lean deployment was last run at the previous pin `63f0f81`
+> (2026-08-19). Positive client-credentials JWT validation remains unverified
+> because the validation tenant's Conditional Access policy blocked workload
+> token issuance; see
 > [`references/live-audit-notes.md`](references/live-audit-notes.md).
 
 [Azure-Samples / ai-hub-gateway-solution-accelerator]: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/citadel-v1
@@ -246,7 +248,7 @@ az account set --subscription "$EXPECTED_SUBSCRIPTION_ID"
 
 # 2. Materialize and verify the exact pin. Do not replace this with
 #    branch-based azd init: citadel-v1 is mutable.
-PINNED_SHA="63f0f812474e713916dc909494d655246783a1d9"
+PINNED_SHA="62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout \
   https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator \
   my-citadel-hub
@@ -488,7 +490,7 @@ az account set --subscription $expectedSubscriptionId
 Assert-NativeSuccess "az account set"
 
 # Exact detached checkout + profile
-$pinnedSha = "63f0f812474e713916dc909494d655246783a1d9"
+$pinnedSha = "62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout `
   https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator `
   my-citadel-hub
@@ -772,7 +774,9 @@ After the hub is deployed, every spoke project needs:
    KV — recommended for managed-identity-only spokes).
 4. **Optional Foundry connection** (the contract Bicep can create an
    APIM connection in a target Foundry project, so agents can
-   `client.connections.get(...)` their gateway).
+   `client.connections.get(...)` their gateway). At this pin it defaults to
+   `authType: ProjectManagedIdentity`; the product policy must validate the
+   project managed identity token for that to add any control.
 
 Naming: `{serviceCode}-{businessUnit}-{useCase}-{environment}`
 (e.g., `LLM-Healthcare-PatientAssistant-DEV`). One product per spoke,
@@ -839,26 +843,41 @@ Current-pin source/build findings:
   `main.bicepparam`; all profiles leave it disabled.
 - **Redis HA is explicit.** Profiles that enable Redis set
   `REDIS_HIGH_AVAILABILITY=Enabled`; the Redis-disabled pilot sets `Disabled`.
+- **`main.bicep` is a wrapper.** At `62bec27` it runs at subscription scope,
+  creates the resource group and calls `resources.bicep` at resource-group
+  scope. `APIM_SKU` now defaults to `Developer` upstream; every profile sets
+  it explicitly. The new Logic App private endpoint settings
+  (`LOGIC_APP_USE_PRIVATE_ENDPOINT`, default `false`) are not set by the
+  profiles.
+- **Existing hubs keep the old routing fragment.** This pin changes the
+  `set-backend-authorization` fragment (Foundry path rewrites, no
+  `api-version` on `openai/v1/` targets) and renames the gateway app roles to
+  `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`. A hub deployed from an older
+  pin keeps the old fragment and roles until it is redeployed and its Entra
+  setup re-run (observed read-only on 2026-12-01).
 
-The following observations were captured during the historical audit pass on
-`rg-citadel-hub-01` (Sweden Central), at old pin
-`f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4`:
+The following observations were first captured during the historical audit
+pass on `rg-citadel-hub-01` (Sweden Central), at old pin
+`f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4`. Items 1-3 were re-checked at
+`62bec27` on 2026-12-01; they are local observations, not upstream issues:
 
 1. **Newer GPT-5.4 models reject `max_tokens`.** A vanilla
    `chat/completions` POST with `max_tokens` returns HTTP 400 with
    `"Use 'max_completion_tokens' instead"`. The APIM passes the request
    straight through; the rejection is from the model. Update any client
-   code accordingly. *Tested 2026-05.*
+   code accordingly. *Tested 2026-05; re-tested 2026-12-01 with
+   `gpt-6-luna` (HTTP 400 `unsupported_parameter`).*
 2. **APIM subscription header is `api-key`, not
    `Ocp-Apim-Subscription-Key`.** The 4 LLM APIs override the default
    subscription-key header to match Azure OpenAI conventions. Look at
    `properties.subscriptionKeyParameterNames.header` on each API to
-   confirm.
+   confirm. *Re-tested 2026-12-01: the key in `Ocp-Apim-Subscription-Key`
+   returned 401, in `api-key` 200.*
 3. **Bicep build emits BCP318 warnings** ("module | null may be null at
    start of deployment"). These are linter advisories, not deployment
    blockers — the conditional module pattern is intentional in
    `main.bicep` (`useExistingLogAnalytics`, `useExistingVnet`,
-   `enableManagedRedis`, etc.).
+   `enableManagedRedis`, etc.). Still emitted at `62bec27` (Bicep 0.43.8).
 4. **Sub-level deploy can fail twice before succeeding** on first run
    (RBAC propagation, Cognitive Services capacity warm-up, APIM
    provisioning timing). Re-run `azd up` — `azd` is idempotent. The
@@ -874,8 +893,8 @@ The following observations were captured during the historical audit pass on
    `bicepparam`** — no need to override unless you're targeting a
    non-MCAPS sub where Defender for Cloud auto-remediation isn't an
    issue.
-8. **First-time bicep build is slow on Windows.** A 6 MB ARM JSON
-   compile from `main.bicep` (55 KB) takes ~2-5 min cold. Use
+8. **First-time bicep build is slow on Windows.** A ~5.6 MB ARM JSON
+   compile from `main.bicep` + `resources.bicep` takes ~2-5 min cold. Use
    `--outfile` not `--stdout` (large stdout buffers stall PowerShell).
 
 [limited region availability]: https://learn.microsoft.com/azure/api-management/v2-service-tiers-overview#region-availability
@@ -907,9 +926,9 @@ The following observations were captured during the historical audit pass on
 - [Quick Deployment Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/quick-deployment-guide.md)
 - [Full Deployment Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/full-deployment-guide.md)
 - [Citadel Sizing Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/citadel-sizing-guide.md)
-- [PTU Estimation Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/put-estimation-guide.md)
+- [PTU Estimation Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/ptu-estimation-guide.md)
 - [Network Approach Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/network-approach.md)
-- [LLM Routing Architecture](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-routing-architecture.md)
+- [LLM Access Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-access-guide.md)
 - [PII Masking via APIM](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/pii-masking-apim.md)
 - [JWT Client Identity & Permissions](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/jwt-client-identity-permissions.md)
 - [Agent Governance Toolkit Integration](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/agent-governance-toolkit-integration.md)
@@ -920,6 +939,14 @@ The following observations were captured during the historical audit pass on
 ---
 
 ## 13. Changelog
+
+- **1.2.0** (2026-12) — Re-pin upstream to
+  `62bec276fa79caf133db752259b7b1b6479e1647`: document the `main.bicep` /
+  `resources.bicep` split, new Logic App network settings, the
+  `set-backend-authorization` and app-role changes that existing hubs only
+  get on redeploy, and the Access Contract's managed-identity default.
+  Re-verify KI-001 to KI-003; replace the moved routing and PTU guide links.
+  Mark the known issues as local observations (`upstream_url: null`).
 
 - **1.1.7** (2026-08) — Document the current-pin Entra setup workaround for
   tenant credential lifetime policies: replace the pinned destructive
