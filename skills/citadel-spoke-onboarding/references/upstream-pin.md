@@ -57,8 +57,8 @@ validation:
     grep -q "Foundry ProjectManagedIdentity JWT Validation Policy" "$WORK/repo/$CONTRACT_DIR/citadel-access-contracts-policy.md"
     echo "access contract schema ok"
 
-    curl -fsSI -L "$REPO_URL/tree/$PINNED_SHA/$CONTRACT_DIR" >/dev/null
-    curl -fsSI -L "$REPO_URL/blob/$PINNED_SHA/$CONTRACT_DIR/citadel-access-contracts-policy.md" >/dev/null
+    curl -fsSI -L --retry 4 --retry-all-errors --retry-delay 10 "$REPO_URL/tree/$PINNED_SHA/$CONTRACT_DIR" >/dev/null
+    curl -fsSI -L --retry 4 --retry-all-errors --retry-delay 10 "$REPO_URL/blob/$PINNED_SHA/$CONTRACT_DIR/citadel-access-contracts-policy.md" >/dev/null
     echo "policy docs link check ok"
   expected_output:
     - "pinned source checkout ok"
