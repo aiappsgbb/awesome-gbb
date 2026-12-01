@@ -153,13 +153,19 @@ peering, APIM DNS link):
 | Private DNS zones | 6 (services.ai, openai, cognitiveservices, search, blob, documents) | 3 app (services.ai, openai, cognitiveservices) + `azurecr.io` (if ACR) + 4 monitor zones |
 | Optional private ACR | no | yes (`enableContainerRegistry`, default **true**; `developerIpCidr`) |
 | Account capability host | platform-created `{account}@aml_aiagentservice` (explicit host only with `createAccountCapabilityHost=true`) | not customer-created |
-| Project capability host | `projectCapHost` (`caphostproj`) with BYO connections | platform-managed; explicit `caphostproj` only with `createProjectCapabilityHost=true` |
+| Project capability host | `projectCapHost` (`caphostproj`) with BYO connections | `caphostproj` without BYO connections (`createProjectCapabilityHost`, awesome-gbb default `true`; upstream 11 defaults to `false`) |
 | Account local (key) auth | disabled (`disableLocalAuth=true`) | upstream default `disableLocalAuth: false` |
-| Role assignments | 6 (project-MI over BYO) + telemetry + optional developer | telemetry (LAW Reader + Azure AI User + App Insights readers) + optional developer + ACR AcrPull |
+| Role assignments | 6 (project-MI over BYO) + telemetry + optional developer | telemetry (LAW Reader + Foundry User + App Insights readers) + optional developer + ACR AcrPull |
 | Deploy time | 45-90 min | 30-60 min (no BYO wiring) |
 
 **Basic is platform-managed backing storage, not absence of a project host.**
-Read back the project host's `capabilityHostKind: Agents` and
+Upstream template 11 now defaults `createProjectCapabilityHost` to `false`, but a
+live readback of that default showed only the platform account host
+(`{account}@aml_aiagentservice`) and an **empty** project-host inventory, while
+Microsoft Learn requires a project-level host before network-isolated tool calls
+and VNet evaluations. The vendored basic-vnet therefore defaults it to `true`
+(validated: `caphostproj` Succeeded next to the platform account host). Set it
+`false` only when the project already has a host. Read back the project host's `capabilityHostKind: Agents` and
 `provisioningState: Succeeded` before registering a hosted version, including
 when using raw SDK or brownfield `azd deploy`. If the inventory is empty, only
 the explicitly authorized
@@ -219,7 +225,10 @@ Ask for the deployment region. The allowed regions are:
   switzerlandnorth, norwayeast (Class B and C only).
 - **basic-vnet (11):** the `@allowed` list in `templates/basic-vnet/main.bicep`
   (upstream expanded it, e.g. centralus, northeurope, southeastasia and the two
-  US Gov regions); `location` defaults to the resource group's region.
+  US Gov regions); `location` defaults to the resource group's region. Keep it
+  equal to the resource group region: upstream 11 still creates its private
+  endpoints in `resourceGroup().location` (the PE-location fix exists only in
+  template 15), so a VNet in another region fails with `InvalidResourceReference`.
 
 Present the options as a list and offer `swedencentral` as the recommended one.
 Read the selected template's `@allowed` list rather than this summary when in doubt.
@@ -241,7 +250,8 @@ Ask:
    `accountCapHost`, default `caphostacct`) only after read-only verification that
    the account has **no** account host. The project host (`projectCapHost`,
    default `caphostproj`) is still created with the BYO connections.
-   On **basic-vnet**, `createProjectCapabilityHost` stays `false` (see Step 0).
+   On **basic-vnet**, `createProjectCapabilityHost` stays `true` (awesome-gbb
+   default; see Step 0) unless the project already has a capability host.
 6. **disableLocalAuth** (standard-agent only; default `true`, as upstream
    template 15): the account is Entra-ID-only (no API keys). Keep `true`; set
    `false` only for a documented client that cannot use Entra ID. Upstream
@@ -371,7 +381,7 @@ The official [hosted agent permissions](https://learn.microsoft.com/azure/foundr
 - Required for the **evaluations** feature
 - The template creates them + creates an `appinsights` connection in the project + assigns to the project MI:
   - `Log Analytics Reader` on the workspace
-  - `Azure AI User` on the account (recommended by the doc so the MI can infer via the project endpoint)
+  - `Foundry User` (formerly `Azure AI User`; role `53ca6127-db72-4b80-b1b0-d745d6d5456d`) on the account (recommended by the doc so the MI can infer via the project endpoint)
   - `Log Analytics Reader` + `Privileged Monitoring Data Reader` on the App Insights
     component (mirrors upstream template 15; the privileged role is required to
     query GenAI content for evaluations). Both templates grant these.
@@ -532,9 +542,10 @@ param modelCapacity = {modelCapacity}
 param firstProjectName = '{firstProjectName}'
 param projectDescription = '{projectDescription}'
 param displayName = '{displayName}'
-// Platform-managed project host by default. Set true (with projectCapHost) only
-// after read-only verification that the project has NO capability host.
-param createProjectCapabilityHost = false
+// Project capability host (awesome-gbb default true; see Step 0). Set false only
+// when read-only verification shows the project already has a capability host.
+param createProjectCapabilityHost = true
+param projectCapHost = '{projectCapHost}'   // default 'caphostproj'
 
 // Network (new or existing VNet — same questions as Step 6)
 param existingVnetResourceId = '{existingVnetResourceId}'
@@ -726,11 +737,11 @@ an agent's tool call needs correlated destination evidence, not a VM-only probe.
 > - **Private Endpoints:** expect **2** (AI Services + Monitor PLS) or **3**
 >   when `enableContainerRegistry=true` (adds the ACR PE). Not 4.
 > - **DNS VNet links:** 3 app zones + `azurecr.io` (if ACR) + 4 monitor zones.
-> - **Capability host:** no customer-created account host to require. With the
->   default `createProjectCapabilityHost=false` there is no `caphostproj`; read the
->   account and project host inventories (11.4) and record what the platform
->   reports, without mutating anything. Only `createProjectCapabilityHost=true`
->   adds `caphostproj`.
+> - **Capability host:** expect the platform account host
+>   `{account}@aml_aiagentservice` (not customer-created) and, with the default
+>   `createProjectCapabilityHost=true`, the project host `caphostproj` (no BYO
+>   connection arrays). An empty project inventory means the flag was `false`;
+>   follow Step 0 rather than mutating anything during verification.
 > - **Project connections:** expect **appinsights** only (no CosmosDb /
 >   CognitiveSearch / AzureStorageAccount).
 > - **Role assignments:** project-MI **Log Analytics Reader** (LAW) + **Azure AI
@@ -909,7 +920,7 @@ Verify the following exist:
 5. `Search Service Contributor` (scope: search service)
 
 Telemetry roles (Step 8c), in addition to the six BYO roles: `Log Analytics
-Reader` (workspace), `Azure AI User` (account), `Log Analytics Reader` and
+Reader` (workspace), `Foundry User` (account; formerly `Azure AI User`), `Log Analytics Reader` and
 `Privileged Monitoring Data Reader` (App Insights component).
 
 **CosmosDB SQL Role (1 assignment)**:
@@ -1212,9 +1223,9 @@ After successful verification, remind the user:
 
 1. To use the Agents they need **VNet access** (VPN, ExpressRoute, Bastion, or a VM in the VNet).
 2. They can verify the private IPs of the endpoints with `get_ips_services.ps1`.
-3. Required hosts: Standard has the platform-created account host plus the
-   template's project host; Basic uses the platform-managed host (explicit
-   project host only when `createProjectCapabilityHost=true`). Verify them by GET;
+3. Required hosts: both templates have the platform-created account host plus
+   the template's project host (`caphostproj`; on Basic unless
+   `createProjectCapabilityHost=false`). Verify them by GET;
    **do not run `createCapHost.sh`** as a speculative repair.
 4. If they have a VPN Gateway with peering configured, they must **reconnect the VPN client** after creating the peering to load the new routes.
 

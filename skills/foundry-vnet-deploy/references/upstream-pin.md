@@ -9,7 +9,7 @@ upstream:
   ref: main
   pinned_sha: e5653078a35b84776cf6796e97036ee552f94c2d
   pinned_commit_message: |
-    .NET Align samples with latest MAF 1.12.0 and the new FHA responses v2.0 support (#624)
+    fix(samples): disable model response storage in BYO LangGraph agents (#1200)
   license: MIT
   notes: |
     This skill vendors **two** Foundry-samples Bicep references under its own
@@ -22,9 +22,13 @@ upstream:
     awesome-gbb layers the same optional integrations on top of BOTH trees: hub
     peering (`spoke-hub-peering.bicep`), APIM DNS-zone link (`apim-dns-zone-link.bicep`),
     a `hubReversePeeringCommand` output, hosted-agent developer RBAC, and project-MI
-    telemetry roles. Refreshes must diff EACH upstream subtree (15 and 11) against its
-    vendored tree and re-apply the local additions; do not overwrite the vendored
-    templates wholesale.
+    telemetry roles (LAW Reader, Foundry User, and App Insights Log Analytics Reader +
+    Privileged Monitoring Data Reader). Deliberate deviations: basic-vnet defaults
+    `createProjectCapabilityHost` to true (upstream 11: false) because the platform
+    creates no project-level host; `templates/bicepconfig.json` disables experimental
+    Bicep features inherited from the repo root. Refreshes must diff EACH upstream
+    subtree (15 and 11) against its vendored tree and re-apply the local additions;
+    do not overwrite the vendored templates wholesale.
 
 docs_to_revalidate:
   - "https://github.com/microsoft-foundry/foundry-samples"
@@ -120,8 +124,8 @@ validation:
     - "FOUNDRY_VNET_DEPLOY_VALIDATION_PASS"
   failure_signatures: []
 
-last_validated: 2026-07-02
-validated_by: ricchi
+last_validated: 2026-12-01
+validated_by: copilot-agent
 known_issues_count: 0
 ---
 
@@ -141,10 +145,10 @@ Keep them in sync.
 | **Upstream** | `microsoft-foundry/foundry-samples` |
 | **Branch / tag** | `main` |
 | **Pinned SHA** | `e5653078a35b84776cf6796e97036ee552f94c2d` |
-| **Pinned commit subject** | `.NET Align samples with latest MAF 1.12.0 and the new FHA responses v2.0 support (#624)` |
+| **Pinned commit subject** | `fix(samples): disable model response storage in BYO LangGraph agents (#1200)` |
 | **License** | `MIT` |
 | **First authored against** | `2026-05-15` |
-| **Last re-validated** | `2026-07-02` |
+| **Last re-validated** | `2026-12-01` |
 
 This skill now vendors **two** upstream Bicep references:
 
@@ -259,18 +263,30 @@ echo "FOUNDRY_VNET_DEPLOY_VALIDATION_PASS"
 
 | Check | Result | Evidence |
 |-------|--------|----------|
-| Dual-template local build | ✅ | `az bicep build` of both `templates/standard-agent/main.bicep` and `templates/basic-vnet/main.bicep` succeeds (exit 0, warning-parity with upstream). |
-| Issue-only live deploy (standard-agent) | ✅ | `az deployment group create` on CI sub `swedencentral`: full network-isolated stack Succeeded via documented Step 10b (account-caphost ARM timeout → REST caphost recovery). Account PNA=Disabled + agent injection; both caphosts Succeeded; 4 PEs; 6 DNS zones; 3 BYO connections; all project-MI roles applied. Evidence in the update PR body per AGENTS.md § 2.9. |
-| Issue-only live deploy (basic-vnet) | ✅ | `az deployment group create` (`TEMPLATE_UNDER_TEST=basic-vnet`) on CI sub `swedencentral`: Succeeded (PT7M39S). Account PNA=Disabled; project caphost Succeeded; ACR Premium PNA=Disabled; 3 PEs; 8 DNS zones. Evidence in the update PR body per AGENTS.md § 2.9. |
+| Dual-template local build | ✅ | `az bicep build` of both upstream subtrees at the pin and both vendored templates succeeds; vendored warning set unchanged versus the previous pin. |
+| Issue-only live deploy (standard-agent) | ✅ | § 2 script, `TEMPLATE_UNDER_TEST=standard-agent`, Sweden Central, `gpt-5.4-mini` GlobalStandard: `FOUNDRY_VNET_DEPLOY_VALIDATION_PASS` (deployment PT20M46S, no Step 10b recovery). Readback: account Succeeded, PNA Disabled, `disableLocalAuth=true`, agent injection; account host `{account}@aml_aiagentservice` Agents Succeeded (no `caphostacct`); `caphostproj` Succeeded with Search/Storage/Cosmos connections; 4 PEs Approved in the deployment region; 4 connections; project MI holds the 6 BYO roles + LAW Reader, Foundry User, App Insights Log Analytics Reader + Privileged Monitoring Data Reader. |
+| Issue-only live deploy (basic-vnet) | ✅ | § 2 script, `TEMPLATE_UNDER_TEST=basic-vnet`, France Central (resource group in the same region): PASS (PT7M45S). Readback: account Succeeded, PNA Disabled, agent injection, platform account host Succeeded; 3 PEs Approved (account, AMPLS, ACR); project MI LAW Reader, Foundry User, App Insights readers, AcrPull. With upstream's `createProjectCapabilityHost=false` the project-host inventory was empty; re-deploy with the vendored default `true` PASS (PT3M3S) and `caphostproj` Agents Succeeded beside the platform account host. |
 
-Both live deployments re-validated `2026-07-02` by `ricchi` on the CI subscription
-(`swedencentral`). standard-agent hit the documented account-capability-host ARM
-timeout and was recovered via SKILL.md Step 10b (REST caphost creation + remaining
-post-caphost role assignments via Bicep) — proving both the template and the
-documented fallback. Full `az` evidence pasted into the update PR body
-(no-evidence-no-merge per AGENTS.md § 2.9).
+Re-validated `2026-12-01` in a disposable subscription; all validation resources
+were deleted and soft-deleted accounts purged afterwards. Observations from the run
+(details in the update PR body):
 
----
+- Two initial Sweden Central account creations failed while the platform created
+  `{account}@aml_aiagentservice` (`The managed environment's operation failed due to
+  internal server error, please retry later`). An unchanged retry is rejected by
+  preflight (`AccountIsNotSucceeded`); after delete + purge, reusing the same subnet
+  returned `Conflict: Operation in Progress` while the subnet was still being
+  released. A fresh VNet then succeeded in Sweden Central.
+- The repo-root `bicepconfig.json` enables experimental Bicep features, which emit
+  `languageVersion 2.1-experimental`; standard-agent then fails validation with
+  `InvalidTemplate ... 'aiSearch' is not valid`. `templates/bicepconfig.json` now
+  disables them for these templates.
+- basic-vnet has no `deploymentTimestamp` parameter; the § 2 script passes it only to
+  standard-agent, and creates the resource group only when absent (re-running
+  `az group create` replaces existing tags).
+- basic-vnet with a VNet in a different region from its resource group fails at the
+  private endpoints (`InvalidResourceReference`): upstream 11 still places PEs in the
+  resource-group region (the #657 fix is template 15 only).
 
 ## 4. Known issues at this pin
 
@@ -299,7 +315,8 @@ When upstream advances:
 5. **Verify expected output**: each `expected_output[]` substring must appear.
 6. **Update audit trail**: set `last_validated`, `validated_by`, and
    `known_issues_count`.
-7. **Bump SKILL.md `metadata.version` PATCH** per AGENTS.md § 5.
+7. **Bump SKILL.md `metadata.version`** per AGENTS.md § 5 (PATCH for a pin-only
+   refresh; MINOR when the vendored templates gain documented parameters or behavior).
 8. **Open PR**: touch only `references/upstream-pin.md` and the SKILL.md
    frontmatter version line unless the issue explicitly requests a vendored
    template refresh.
