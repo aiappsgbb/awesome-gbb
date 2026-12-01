@@ -12,6 +12,14 @@ param projectDescription = 'A project for the AI Foundry account with network se
 param displayName = 'project'
 param peSubnetName = 'pe-subnet'
 
+// Account security + capability host (upstream template 15 defaults)
+// - disableLocalAuth = true keeps the account Entra-ID-only (no API keys).
+// - createAccountCapabilityHost = false: the platform auto-creates
+//   {account}@aml_aiagentservice for a network-injected account. Set true only
+//   when the account has no account-level capability host.
+param disableLocalAuth = true
+param createAccountCapabilityHost = false
+
 // Resource IDs for existing resources
 // If you provide these, the deployment will use the existing resources instead of creating new ones
 param existingVnetResourceId = ''
