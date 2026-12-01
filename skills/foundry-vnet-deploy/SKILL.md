@@ -18,7 +18,7 @@ description: >
   (use azure-tenant-isolation), Citadel app-layer onboarding (use
   citadel-spoke-onboarding for APIM products + Foundry connection).
 metadata:
-  version: "1.3.2"
+  version: "1.4.0"
 ---
 
 # Foundry VNet Deploy — Agent Setup inside a Private VNet
@@ -82,10 +82,10 @@ The deployment creates the following secure network architecture:
 │  └──────────────┘ └────────────────────────────────────┘ │
 │                                                          │
 │  ┌──────────────────────────────────────────────────────┐ │
-│  │ AI Foundry Account Capability Host                   │ │
-│  │ ● capabilityHostKind: Agents                         │ │
-│  │ ● customerSubnet → Agent Subnet (VNet injection)     │ │
-│  │ ● Replaces manual createCapHost.sh                   │ │
+│  │ AI Foundry Account Capability Host (platform-created)│ │
+│  │ ● {account}@aml_aiagentservice, auto-created by the  │ │
+│  │   RP from networkInjections.scenario='agent'         │ │
+│  │ ● explicit host only if createAccountCapabilityHost  │ │
 │  └──────────────────────────────────────────────────────┘ │
 │                                                          │
 │  ┌──────────────────────────────────────────────────────┐ │
@@ -96,7 +96,7 @@ The deployment creates the following secure network architecture:
 │  │   - vectorStoreConnections → AI Search               │ │
 │  │   - storageConnections → Blob Storage                │ │
 │  │   - threadStorageConnections → CosmosDB               │ │
-│  │ ● Depends on Account Capability Host                 │ │
+│  │ ● Binds to the account's capability host             │ │
 │  └──────────────────────────────────────────────────────┘ │
 │                                                          │
 │  Role Assignments (Project SMI):                         │
@@ -106,6 +106,8 @@ The deployment creates the following secure network architecture:
 │  ● Cosmos DB Built-in Data Contributor (enterprise_memory)│
 │  ● AI Search Index Data Contributor                      │
 │  ● AI Search Service Contributor                         │
+│  ● Telemetry: LAW Reader, Azure AI User, App Insights    │
+│    Log Analytics Reader + Privileged Monitoring Reader   │
 │  └───────────────────────────────────────────────────────┘
 └──────────────────────────────────────────────────────────┘
 ```
@@ -150,8 +152,10 @@ peering, APIM DNS link):
 | Private endpoints | AI Services, Search, Storage(blob), Cosmos(SQL) (4) | AI Services + Monitor PLS (2) + ACR (optional → 3) |
 | Private DNS zones | 6 (services.ai, openai, cognitiveservices, search, blob, documents) | 3 app (services.ai, openai, cognitiveservices) + `azurecr.io` (if ACR) + 4 monitor zones |
 | Optional private ACR | no | yes (`enableContainerRegistry`, default **true**; `developerIpCidr`) |
-| Account capability host | yes (`accountCapHost`) | project caphost only (`projectCapHost` = `caphostproj`) |
-| Role assignments | 6 (project-MI over BYO) + optional developer/telemetry | telemetry (LAW Reader + Azure AI User) + optional developer + ACR AcrPull |
+| Account capability host | platform-created `{account}@aml_aiagentservice` (explicit host only with `createAccountCapabilityHost=true`) | not customer-created |
+| Project capability host | `projectCapHost` (`caphostproj`) with BYO connections | platform-managed; explicit `caphostproj` only with `createProjectCapabilityHost=true` |
+| Account local (key) auth | disabled (`disableLocalAuth=true`) | upstream default `disableLocalAuth: false` |
+| Role assignments | 6 (project-MI over BYO) + telemetry + optional developer | telemetry (LAW Reader + Azure AI User + App Insights readers) + optional developer + ACR AcrPull |
 | Deploy time | 45-90 min | 30-60 min (no BYO wiring) |
 
 **Basic is platform-managed backing storage, not absence of a project host.**
@@ -208,12 +212,17 @@ Ask the user:
 
 Ask for the deployment region. The allowed regions are:
 
-- westus, eastus, eastus2, japaneast, francecentral, spaincentral, uaenorth
-- southcentralus, italynorth, germanywestcentral, brazilsouth, southafricanorth
-- australiaeast, swedencentral, canadaeast, westeurope, westus3, uksouth, southindia
-- koreacentral, polandcentral, switzerlandnorth, norwayeast (Class B and C only)
+- **standard-agent (15):** westus, eastus, eastus2, japaneast, francecentral,
+  spaincentral, uaenorth, southcentralus, italynorth, germanywestcentral,
+  brazilsouth, southafricanorth, australiaeast, swedencentral, canadaeast,
+  westeurope, westus3, uksouth, southindia; koreacentral, polandcentral,
+  switzerlandnorth, norwayeast (Class B and C only).
+- **basic-vnet (11):** the `@allowed` list in `templates/basic-vnet/main.bicep`
+  (upstream expanded it, e.g. centralus, northeurope, southeastasia and the two
+  US Gov regions); `location` defaults to the resource group's region.
 
 Present the options as a list and offer `swedencentral` as the recommended one.
+Read the selected template's `@allowed` list rather than this summary when in doubt.
 
 ### Step 4: AI service and project name
 
@@ -223,7 +232,22 @@ Ask:
 2. **firstProjectName**: Project name (default: `project`).
 3. **displayName**: Visible project name (default: same as the project name).
 4. **projectDescription**: Project description (default: `A project for the AI Foundry account with network secured deployed Agent`).
-5. **accountCapHost**: Name of the account-level capability host (default: `caphostacct`). This resource sets `customerSubnet` for the agent runtime network injection.
+5. **Capability hosts (defaults, normally no question).** Do not ask for an
+   account-host name on a fresh deployment. On **standard-agent**, the account
+   is created with `networkInjections.scenario='agent'` and the Cognitive Services
+   resource provider auto-creates the account host `{accountName}@aml_aiagentservice`;
+   `createAccountCapabilityHost` stays `false` (a second account host conflicts —
+   HTTP 409 for the same ClientId, or an ARM timeout). Set it `true` (with
+   `accountCapHost`, default `caphostacct`) only after read-only verification that
+   the account has **no** account host. The project host (`projectCapHost`,
+   default `caphostproj`) is still created with the BYO connections.
+   On **basic-vnet**, `createProjectCapabilityHost` stays `false` (see Step 0).
+6. **disableLocalAuth** (standard-agent only; default `true`, as upstream
+   template 15): the account is Entra-ID-only (no API keys). Keep `true`; set
+   `false` only for a documented client that cannot use Entra ID. Upstream
+   template 11 has no such parameter yet, so **basic-vnet** keeps upstream's
+   `disableLocalAuth: false`; enforce keyless access there with policy or a
+   reviewed post-deploy change rather than editing the vendored upstream module.
 
 ### Step 5: Model configuration
 
@@ -348,6 +372,9 @@ The official [hosted agent permissions](https://learn.microsoft.com/azure/foundr
 - The template creates them + creates an `appinsights` connection in the project + assigns to the project MI:
   - `Log Analytics Reader` on the workspace
   - `Azure AI User` on the account (recommended by the doc so the MI can infer via the project endpoint)
+  - `Log Analytics Reader` + `Privileged Monitoring Data Reader` on the App Insights
+    component (mirrors upstream template 15; the privileged role is required to
+    query GenAI content for evaluations). Both templates grant these.
 
 They usually do not need user input; names are auto-generated unless the user wants to customize them.
 
@@ -413,7 +440,11 @@ param firstProjectName = '{firstProjectName}'
 param projectDescription = '{projectDescription}'
 param displayName = '{displayName}'
 param peSubnetName = '{peSubnetName}'
-param accountCapHost = '{accountCapHost}'
+
+// Security + capability host defaults (Step 4). Keep both unless the read-only
+// inventory shows the account has NO account-level capability host.
+param disableLocalAuth = true
+param createAccountCapabilityHost = false
 
 // Existing resources
 param existingVnetResourceId = '{existingVnetResourceId}'
@@ -458,7 +489,8 @@ param agentDeveloperPrincipalType = 'User'
 
 // Application Insights + Log Analytics workspace (REQUIRED by hosted agent permissions doc).
 // Leave empty to auto-name; project gets an `appinsights` connection and the
-// project MI receives Log Analytics Reader + Azure AI User on the account.
+// project MI receives Log Analytics Reader + Azure AI User on the account
+// plus Log Analytics Reader + Privileged Monitoring Data Reader on App Insights.
 param logAnalyticsWorkspaceName = ''
 param appInsightsName = ''
 
@@ -475,7 +507,7 @@ param apimDnsZoneLinkName = '{apimDnsZoneLinkName}' // default: 'foundry-spoke-l
 - If a value is empty (not provided by the user), use the empty string `''`.
 - The `dnsZoneNames` parameter must always include the 6 zones.
 - If using a new VNet without prefixes, leave the subnet prefixes empty (they will be calculated automatically).
-- **DO NOT include `deploymentTimestamp`** in the `.bicepparam` file. This parameter is always passed via CLI (`--parameters deploymentTimestamp=...`) so it can be reused on retries without modifying the file.
+- **DO NOT include `deploymentTimestamp`** in the `.bicepparam` file. On **standard-agent** this parameter is always passed via CLI (`--parameters deploymentTimestamp=...`) so it can be reused on retries without modifying the file. **basic-vnet** has no `deploymentTimestamp` parameter (its suffix derives from the resource group ID alone); passing it fails with `unrecognized template parameter`.
 - Use a descriptive name for the `.bicepparam` file (e.g. `deploy-{resourceGroup}.bicepparam`) so as not to overwrite the project's original `main.bicepparam`.
 
 > **basic-vnet fork.** When `TEMPLATE_DIR=templates/basic-vnet`, generate the
@@ -500,7 +532,9 @@ param modelCapacity = {modelCapacity}
 param firstProjectName = '{firstProjectName}'
 param projectDescription = '{projectDescription}'
 param displayName = '{displayName}'
-param projectCapHost = '{projectCapHost}'   // default 'caphostproj'
+// Platform-managed project host by default. Set true (with projectCapHost) only
+// after read-only verification that the project has NO capability host.
+param createProjectCapabilityHost = false
 
 // Network (new or existing VNet — same questions as Step 6)
 param existingVnetResourceId = '{existingVnetResourceId}'
@@ -595,7 +629,9 @@ specific checks in Steps 8, 11 and 12D; this helper does not certify them.
 
 2. Ask the user whether to proceed with the deployment.
 
-3. If they confirm, generate a **fixed timestamp** for the deployment and store it:
+3. If they confirm, generate a **fixed timestamp** for the deployment and store it
+   (**standard-agent** only; for **basic-vnet** omit `deploymentTimestamp` from the
+   command below — that template derives its suffix from the resource group ID):
    ```powershell
    $deployTimestamp = Get-Date -Format 'yyyyMMddHHmmss'
    ```
@@ -619,9 +655,9 @@ specific checks in Steps 8, 11 and 12D; this helper does not certify them.
    > instead of retrying the existing ones. That is why it is **mandatory** to fix the timestamp
    > and reuse it on any retry.
 
-5. The deployment can take **45-90 minutes**. The slowest step is the Account
-   Capability Host (network injection / Container Apps Environment) which can take
-   30-60+ minutes. Monitor the progress with:
+5. The deployment can take **45-90 minutes**. The slowest steps are the network-
+   injected account (the platform creates its capability host and agent
+   infrastructure) and the project capability host. Monitor the progress with:
    ```
    az deployment operation group list --resource-group {resourceGroup} \
      --name "foundry-vnet-{deployTimestamp}" \
@@ -632,8 +668,11 @@ specific checks in Steps 8, 11 and 12D; this helper does not certify them.
 
 ### Step 10b: Safe retry (anti-duplication)
 
-If the deployment fails (frequently due to a timeout of the Account Capability Host),
-follow these steps to retry without duplicating resources:
+If the deployment fails, follow these steps to retry without duplicating resources.
+Earlier template versions PUT an explicit `caphostacct` next to the
+platform-created account host and frequently timed out there; the current
+default (`createAccountCapabilityHost=false`) no longer does. If an older
+deployment left that failure behind, inspect it as below rather than retrying blindly.
 
 1. **Reuse the SAME timestamp** (`$deployTimestamp`) as the original attempt. This is
    the most important thing to avoid duplication.
@@ -687,13 +726,16 @@ an agent's tool call needs correlated destination evidence, not a VM-only probe.
 > - **Private Endpoints:** expect **2** (AI Services + Monitor PLS) or **3**
 >   when `enableContainerRegistry=true` (adds the ACR PE). Not 4.
 > - **DNS VNet links:** 3 app zones + `azurecr.io` (if ACR) + 4 monitor zones.
-> - **Capability host:** project caphost only (`caphostproj`); there is **no**
->   customer-created account capability host to require (skip that prerequisite;
->   still inspect existing account defaults without mutating them).
+> - **Capability host:** no customer-created account host to require. With the
+>   default `createProjectCapabilityHost=false` there is no `caphostproj`; read the
+>   account and project host inventories (11.4) and record what the platform
+>   reports, without mutating anything. Only `createProjectCapabilityHost=true`
+>   adds `caphostproj`.
 > - **Project connections:** expect **appinsights** only (no CosmosDb /
 >   CognitiveSearch / AzureStorageAccount).
 > - **Role assignments:** project-MI **Log Analytics Reader** (LAW) + **Azure AI
->   User** (account); ACR **AcrPull** for legacy registry mode or
+>   User** (account) + **Log Analytics Reader** and **Privileged Monitoring Data
+>   Reader** (App Insights); ACR **AcrPull** for legacy registry mode or
 >   **Container Registry Repository Reader** for ABAC mode (verify repository
 >   conditions; do not change registry mode); **no** Storage/Cosmos/Search roles.
 > - Skip Steps 11.9 (BYO public-access) and 11.10 (BYO roles) — no BYO resources.
@@ -703,12 +745,14 @@ an agent's tool call needs correlated destination evidence, not a VM-only probe.
 ```powershell
 az rest --method GET \
   --url "https://management.azure.com/subscriptions/{subId}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{accountName}?api-version=2025-04-01-preview" \
-  --query "{name:name, state:properties.provisioningState, publicAccess:properties.publicNetworkAccess, sku:sku.name, networkInjections:properties.networkInjections}" -o json
+  --query "{name:name, state:properties.provisioningState, publicAccess:properties.publicNetworkAccess, disableLocalAuth:properties.disableLocalAuth, sku:sku.name, networkInjections:properties.networkInjections}" -o json
 ```
 
 Verify:
 - `provisioningState` = `Succeeded`
 - `publicNetworkAccess` = `Disabled`
+- `disableLocalAuth` = `true` on standard-agent (template default). On basic-vnet
+  the template leaves it `false`; an organizational policy may still set it `true`.
 - `networkInjections[0].scenario` = `agent` and points to the correct subnet
 
 ### 11.2 — Model deployment
@@ -734,6 +778,12 @@ Verify: `provisioningState` = `Succeeded`, `identity.type` = `SystemAssigned`, `
 ### 11.4 — Capability Hosts
 
 **Account Capability Host** — required for `standard-agent`, not `basic-vnet`.
+With the default `createAccountCapabilityHost=false`, expect the platform-created
+`{accountName}@aml_aiagentservice` (not `caphostacct`). If account creation
+fails with `Capability host creation failed ... @aml_aiagentservice`, the
+platform's auto-created host failed during the account PUT: the account is left
+`Failed` and an unchanged retry is rejected by preflight (`AccountIsNotSucceeded`).
+Follow Step 10b; do not add an explicit account host to work around it.
 Verification is read-only. A read failure is inconclusive, never permission to PUT:
 ```powershell
 az rest --method GET \
@@ -793,7 +843,9 @@ az network private-endpoint list --resource-group {rg} \
   --query "[].{name:name, status:privateLinkServiceConnections[0].privateLinkServiceConnectionState.status}" -o table
 ```
 
-Verify: 4 Private Endpoints, all with status `Approved`.
+Verify: 4 Private Endpoints, all with status `Approved`, in the deployment
+`location` (standard-agent passes `location` to the PE module so endpoints
+co-locate with their targets even when the resource group is in another region).
 
 ### 11.8 — DNS Zone VNet Links
 
@@ -855,6 +907,10 @@ Verify the following exist:
 3. `Cosmos DB Operator` (scope: cosmos account)
 4. `Search Index Data Contributor` (scope: search service)
 5. `Search Service Contributor` (scope: search service)
+
+Telemetry roles (Step 8c), in addition to the six BYO roles: `Log Analytics
+Reader` (workspace), `Azure AI User` (account), `Log Analytics Reader` and
+`Privileged Monitoring Data Reader` (App Insights component).
 
 **CosmosDB SQL Role (1 assignment)**:
 ```powershell
@@ -1156,9 +1212,10 @@ After successful verification, remind the user:
 
 1. To use the Agents they need **VNet access** (VPN, ExpressRoute, Bastion, or a VM in the VNet).
 2. They can verify the private IPs of the endpoints with `get_ips_services.ps1`.
-3. The selected template creates the required hosts: account + project for Standard,
-   project for Basic. Verify them by GET; **do not run `createCapHost.sh`** as a
-   speculative repair.
+3. Required hosts: Standard has the platform-created account host plus the
+   template's project host; Basic uses the platform-managed host (explicit
+   project host only when `createProjectCapabilityHost=true`). Verify them by GET;
+   **do not run `createCapHost.sh`** as a speculative repair.
 4. If they have a VPN Gateway with peering configured, they must **reconnect the VPN client** after creating the peering to load the new routes.
 
 ## 4. Important rules
@@ -1168,9 +1225,9 @@ After successful verification, remind the user:
 3. **Validate** Resource ID formats before continuing (they must start with `/subscriptions/`).
 4. **Do not** generate the .bicepparam until you have ALL parameters.
 5. **Save** the .bicepparam file with a descriptive name (e.g. `deploy-{rg}.bicepparam`) in the same directory as `main.bicep`, **never** overwrite `main.bicepparam`.
-6. The Bicep files live under the **`templates/` subfolder of this skill**, one directory per template: `templates/standard-agent/` (BYO Search/Storage/Cosmos — template 15) and `templates/basic-vnet/` (platform-managed storage — template 11). Step 0 selects which one; set `TEMPLATE_DIR` to that directory and use it (`main.bicep`, `main.bicepparam`, `modules-network-secured/`) as the deployment working directory — copy them out to a workspace folder first if you want to keep the originals pristine.
+6. The Bicep files live under the **`templates/` subfolder of this skill**, one directory per template: `templates/standard-agent/` (BYO Search/Storage/Cosmos — template 15) and `templates/basic-vnet/` (platform-managed storage — template 11). Step 0 selects which one; set `TEMPLATE_DIR` to that directory and use it (`main.bicep`, `main.bicepparam`, `modules-network-secured/`) as the deployment working directory — copy them out to a workspace folder first if you want to keep the originals pristine. Keep (or copy along) `templates/bicepconfig.json`: it disables experimental Bicep features so the templates compile to the standard ARM language version. An ancestor `bicepconfig.json` that enables experimental features (for example `assertions`) switches code generation to `2.1-experimental`, and standard-agent then fails validation with `InvalidTemplate ... The template reference 'aiSearch' is not valid`.
 7. If the user passed a one-line scenario hint when invoking the skill (see the **Goal** section), use it to pre-fill values whenever possible.
-8. **Always generate and store a fixed `deploymentTimestamp`** before the first deployment. Pass it as `--parameters deploymentTimestamp={timestamp}` on every attempt (including retries). This guarantees that `uniqueSuffix` is identical and resources are not duplicated.
+8. **standard-agent: always generate and store a fixed `deploymentTimestamp`** before the first deployment (basic-vnet has no such parameter; its suffix is stable per resource group). Pass it as `--parameters deploymentTimestamp={timestamp}` on every attempt (including retries). This guarantees that `uniqueSuffix` is identical and resources are not duplicated.
 9. **On retries**, inspect deployment operations, the read-only network inventory
    and the selected template's capability-host GET state first. Follow Step 10b:
    no PUT probes, no automatic purge/deletion, and no retry while provisioning

@@ -135,8 +135,14 @@ param dnsZoneNames array = [
   'privatelink.azurecr.io'
 ]
 
-@description('Create a project capability host explicitly. Leave false for basic setups that use the platform-managed host. Set true only when the project has no capability host.')
-param createProjectCapabilityHost bool = false
+// awesome-gbb deviation from upstream 11 (default false): default TRUE. Live
+// readback after a default-false deploy showed an EMPTY project capability-host
+// inventory (the platform creates only `{account}@aml_aiagentservice` at account
+// level), and Microsoft Learn requires a project-level host before network-
+// isolated tool calls and VNet evaluations. Set false only when the project
+// already has a capability host (a second host conflicts).
+@description('Create the project capability host (awesome-gbb default true; upstream 11 defaults to false). Set false only when the project already has a capability host.')
+param createProjectCapabilityHost bool = true
 
 @description('The name of the project capability host to be created when createProjectCapabilityHost is true')
 param projectCapHost string = 'caphostproj'
@@ -330,6 +336,8 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-04-01-previ
 /*
   Step 5 (optional): Create a capability host only when the project has none.
   Basic setups use the platform-managed host; creating a second host conflicts.
+  awesome-gbb: enabled by default (see createProjectCapabilityHost) because the
+  platform does not create a project-level host.
 */
 module addProjectCapabilityHost 'modules-network-secured/add-project-capability-host.bicep' = if (createProjectCapabilityHost) {
   name: 'capabilityHost-configuration-${uniqueSuffix}-deployment'

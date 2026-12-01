@@ -85,6 +85,12 @@ validation:
     # 3. Live smoke — what-if + deploy the SELECTED vendored template
     DEPLOY_TEMPLATE="$SKILL_DIR/templates/$TEMPLATE_UNDER_TEST/main.bicep"
     test -f "$DEPLOY_TEMPLATE"
+    # Only standard-agent declares deploymentTimestamp; basic-vnet (template 11)
+    # derives its suffix from the resource group id alone.
+    TIMESTAMP_ARGS=()
+    if [ "$TEMPLATE_UNDER_TEST" = "standard-agent" ]; then
+      TIMESTAMP_ARGS=(--parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP")
+    fi
 
     actual_sub="$(az account show --query id -o tsv)"
     actual_tenant="$(az account show --query tenantId -o tsv)"
@@ -101,13 +107,13 @@ validation:
       --resource-group "$AZURE_RESOURCE_GROUP" \
       --template-file "$DEPLOY_TEMPLATE" \
       --parameters "$BICEP_PARAMETERS_FILE" \
-      --parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP"
+      ${TIMESTAMP_ARGS[@]+"${TIMESTAMP_ARGS[@]}"}
 
     az deployment group create \
       --resource-group "$AZURE_RESOURCE_GROUP" \
       --template-file "$DEPLOY_TEMPLATE" \
       --parameters "$BICEP_PARAMETERS_FILE" \
-      --parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP"
+      ${TIMESTAMP_ARGS[@]+"${TIMESTAMP_ARGS[@]}"}
 
     echo "FOUNDRY_VNET_DEPLOY_VALIDATION_PASS"
   expected_output:
@@ -208,6 +214,12 @@ az bicep build --file "$SKILL_DIR/templates/basic-vnet/main.bicep"    --outfile 
 # 3. Live smoke — what-if + deploy the SELECTED vendored template
 DEPLOY_TEMPLATE="$SKILL_DIR/templates/$TEMPLATE_UNDER_TEST/main.bicep"
 test -f "$DEPLOY_TEMPLATE"
+# Only standard-agent declares deploymentTimestamp; basic-vnet (template 11)
+# derives its suffix from the resource group id alone.
+TIMESTAMP_ARGS=()
+if [ "$TEMPLATE_UNDER_TEST" = "standard-agent" ]; then
+  TIMESTAMP_ARGS=(--parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP")
+fi
 
 actual_sub="$(az account show --query id -o tsv)"
 actual_tenant="$(az account show --query tenantId -o tsv)"
@@ -224,13 +236,13 @@ az deployment group what-if \
   --resource-group "$AZURE_RESOURCE_GROUP" \
   --template-file "$DEPLOY_TEMPLATE" \
   --parameters "$BICEP_PARAMETERS_FILE" \
-  --parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP"
+  ${TIMESTAMP_ARGS[@]+"${TIMESTAMP_ARGS[@]}"}
 
 az deployment group create \
   --resource-group "$AZURE_RESOURCE_GROUP" \
   --template-file "$DEPLOY_TEMPLATE" \
   --parameters "$BICEP_PARAMETERS_FILE" \
-  --parameters deploymentTimestamp="$DEPLOYMENT_TIMESTAMP"
+  ${TIMESTAMP_ARGS[@]+"${TIMESTAMP_ARGS[@]}"}
 
 echo "FOUNDRY_VNET_DEPLOY_VALIDATION_PASS"
 ```

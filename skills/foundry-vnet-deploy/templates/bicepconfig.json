@@ -1,0 +1,6 @@
+{
+  "experimentalFeaturesEnabled": {
+    "testFramework": false,
+    "assertions": false
+  }
+}
