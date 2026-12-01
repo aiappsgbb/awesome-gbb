@@ -182,8 +182,16 @@ var vnetResourceGroupName = existingVnetPassedIn ? vnetParts[4] : resourceGroup(
 var existingVnetName = existingVnetPassedIn ? last(vnetParts) : vnetName
 var trimVnetName = trim(existingVnetName)
 
-// Resolve DNS zones subscription ID - use current subscription if not specified
-var resolvedDnsZonesSubscriptionId = empty(dnsZonesSubscriptionId) ? subscription().subscriptionId : dnsZonesSubscriptionId
+// Resolve DNS zones subscription ID - use current subscription if not specified.
+// Accept either a bare GUID or "/subscriptions/<guid>" and trim stray whitespace
+// (upstream issue #632); the existing-zone references need the bare GUID.
+var trimmedDnsZonesSubscriptionId = trim(dnsZonesSubscriptionId)
+var normalizedDnsZonesSubscriptionId = empty(trimmedDnsZonesSubscriptionId)
+  ? ''
+  : (startsWith(toLower(trimmedDnsZonesSubscriptionId), '/subscriptions/')
+      ? trim(split(trimmedDnsZonesSubscriptionId, '/')[2])
+      : trimmedDnsZonesSubscriptionId)
+var resolvedDnsZonesSubscriptionId = empty(normalizedDnsZonesSubscriptionId) ? subscription().subscriptionId : normalizedDnsZonesSubscriptionId
 
 // ── Citadel hub integration: resolve targets ───────────────────────────────
 var hubPeeringEnabled = !empty(hubVnetResourceId)
@@ -197,7 +205,21 @@ var apimDnsZoneName = apimDnsLinkEnabled ? last(apimDnsZoneParts) : 'privatelink
 @description('The name of the project capability host to be created')
 param projectCapHost string = 'caphostproj'
 
-@description('The name of the account-level capability host to be created (network-injected setup)')
+@description('Optional. When true (default), disables API-key (local) authentication on the account. Set to false only if a client cannot use Entra ID.')
+param disableLocalAuth bool = true
+
+// Account-level capability host is auto-created by the Cognitive Services
+// resource provider shortly after the account PUT when the account is created
+// with `networkInjections.scenario='agent'` (ai-account-identity.bicep always
+// sets it). The auto-created host is named `{accountName}@aml_aiagentservice`.
+// Only one account-level host is allowed per account, so PUTting a second one
+// fails (HTTP 409 for the same ClientId) or hangs until the ARM timeout. Keep
+// this false for fresh deployments; set true ONLY when the account has NO
+// account-level capability host (e.g. after a documented teardown).
+@description('Optional. Create the account-level capability host explicitly. Leave false for fresh deployments (the platform auto-creates {account}@aml_aiagentservice via networkInjections.scenario=agent). Set true only when the account has no account-level capability host.')
+param createAccountCapabilityHost bool = false
+
+@description('The name of the account-level capability host, used only when createAccountCapabilityHost is true')
 param accountCapHost string = 'caphostacct'
 
 // Create Virtual Network and Subnets
@@ -232,6 +254,7 @@ module aiAccount 'modules-network-secured/ai-account-identity.bicep' = {
     modelSkuName: modelSkuName
     modelCapacity: modelCapacity
     agentSubnetId: vnet.outputs.agentSubnetId
+    disableLocalAuth: disableLocalAuth
   }
 }
 /*
@@ -301,6 +324,7 @@ module privateEndpointAndDNS 'modules-network-secured/private-endpoint-and-dns.b
     name: '${uniqueSuffix}-private-endpoint'
     params: {
       aiAccountName: aiAccount.outputs.accountName    // AI Services to secure
+      location: location                               // Co-locate PEs with target resources (upstream issue #657)
       aiSearchName: aiDependencies.outputs.aiSearchName       // AI Search to secure
       storageName: aiDependencies.outputs.azureStorageName        // Storage to secure
       cosmosDBName:aiDependencies.outputs.cosmosDBName
@@ -410,9 +434,11 @@ module aiSearchRoleAssignments 'modules-network-secured/ai-search-role-assignmen
   ]
 }
 
-// Creates the ACCOUNT-level capability host (sets customerSubnet on the account).
-// Required for network-injected Standard Agent setup; replaces the manual createCapHost.sh.
-module addAccountCapabilityHost 'modules-network-secured/add-account-capability-host.bicep' = {
+// Account-level capability host (opt-in). See `createAccountCapabilityHost`:
+// disabled by default because the platform auto-creates
+// `{accountName}@aml_aiagentservice` for fresh network-injected accounts and the
+// project caphost binds to it. When false, the dependsOn entry below is a no-op.
+module addAccountCapabilityHost 'modules-network-secured/add-account-capability-host.bicep' = if (createAccountCapabilityHost) {
   name: 'account-capabilityHost-${uniqueSuffix}-deployment'
   params: {
     accountName: aiAccount.outputs.accountName
@@ -551,11 +577,13 @@ resource projectAppInsightsConnection 'Microsoft.CognitiveServices/accounts/proj
 }
 
 // Grant the project MI: Log Analytics Reader on the LAW + Azure AI User on the account
+// + Log Analytics Reader and Privileged Monitoring Data Reader on App Insights (evaluation)
 module appInsightsRoleAssignments 'modules-network-secured/app-insights-role-assignments.bicep' = {
   name: 'appinsights-ra-${uniqueSuffix}-deployment'
   params: {
     accountName: aiAccount.outputs.accountName
     logAnalyticsWorkspaceName: logAnalyticsWorkspace.name
+    appInsightsName: appInsights.name
     projectPrincipalId: aiProject.outputs.projectPrincipalId
   }
 }

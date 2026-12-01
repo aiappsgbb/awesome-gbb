@@ -7,7 +7,7 @@ upstream:
   type: github_repo
   repo: microsoft-foundry/foundry-samples
   ref: main
-  pinned_sha: 12c97fbbf0518a7cac02acc1706cd5000e813ce0
+  pinned_sha: e5653078a35b84776cf6796e97036ee552f94c2d
   pinned_commit_message: |
     .NET Align samples with latest MAF 1.12.0 and the new FHA responses v2.0 support (#624)
   license: MIT
@@ -55,7 +55,7 @@ validation:
     # Which vendored template to live-deploy: standard-agent (template 15) or basic-vnet (template 11)
     : "${TEMPLATE_UNDER_TEST:=standard-agent}"
 
-    PINNED_SHA="${PINNED_SHA:-12c97fbbf0518a7cac02acc1706cd5000e813ce0}"
+    PINNED_SHA="${PINNED_SHA:-e5653078a35b84776cf6796e97036ee552f94c2d}"
     ROOT_DIR="$(pwd)"
     SKILL_DIR="${SKILL_DIR:-$ROOT_DIR/skills/foundry-vnet-deploy}"
     WORKDIR="${WORKDIR:-$ROOT_DIR/.upstream-pin-work/foundry-vnet-deploy}"
@@ -91,7 +91,11 @@ validation:
     test "$actual_sub" = "$AZURE_SUBSCRIPTION_ID"
     test "$actual_tenant" = "$AZURE_TENANT_ID"
     az account set --subscription "$AZURE_SUBSCRIPTION_ID"
-    az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION" --only-show-errors
+    # Create the disposable group only when absent: re-running `az group create` on an
+    # existing group replaces its tags (AGENTS.md § 2.10 run/owner/expiry tags).
+    if [ "$(az group exists --name "$AZURE_RESOURCE_GROUP")" != "true" ]; then
+      az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION" --only-show-errors
+    fi
 
     az deployment group what-if \
       --resource-group "$AZURE_RESOURCE_GROUP" \
@@ -130,7 +134,7 @@ Keep them in sync.
 |-------|-------|
 | **Upstream** | `microsoft-foundry/foundry-samples` |
 | **Branch / tag** | `main` |
-| **Pinned SHA** | `12c97fbbf0518a7cac02acc1706cd5000e813ce0` |
+| **Pinned SHA** | `e5653078a35b84776cf6796e97036ee552f94c2d` |
 | **Pinned commit subject** | `.NET Align samples with latest MAF 1.12.0 and the new FHA responses v2.0 support (#624)` |
 | **License** | `MIT` |
 | **First authored against** | `2026-05-15` |
@@ -174,7 +178,7 @@ set -euo pipefail
 # Which vendored template to live-deploy: standard-agent (template 15) or basic-vnet (template 11)
 : "${TEMPLATE_UNDER_TEST:=standard-agent}"
 
-PINNED_SHA="${PINNED_SHA:-12c97fbbf0518a7cac02acc1706cd5000e813ce0}"
+PINNED_SHA="${PINNED_SHA:-e5653078a35b84776cf6796e97036ee552f94c2d}"
 ROOT_DIR="$(pwd)"
 SKILL_DIR="${SKILL_DIR:-$ROOT_DIR/skills/foundry-vnet-deploy}"
 WORKDIR="${WORKDIR:-$ROOT_DIR/.upstream-pin-work/foundry-vnet-deploy}"
@@ -210,7 +214,11 @@ actual_tenant="$(az account show --query tenantId -o tsv)"
 test "$actual_sub" = "$AZURE_SUBSCRIPTION_ID"
 test "$actual_tenant" = "$AZURE_TENANT_ID"
 az account set --subscription "$AZURE_SUBSCRIPTION_ID"
-az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION" --only-show-errors
+# Create the disposable group only when absent: re-running `az group create` on an
+# existing group replaces its tags (AGENTS.md § 2.10 run/owner/expiry tags).
+if [ "$(az group exists --name "$AZURE_RESOURCE_GROUP")" != "true" ]; then
+  az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION" --only-show-errors
+fi
 
 az deployment group what-if \
   --resource-group "$AZURE_RESOURCE_GROUP" \

@@ -8,6 +8,9 @@ param modelCapacity int
 param agentSubnetId string
 param networkInjection string = 'true'
 
+@description('Optional. When true (default), disables API-key (local) authentication on the account. Set to false to enable API-key auth.')
+param disableLocalAuth bool = true
+
 #disable-next-line BCP036
 resource account 'Microsoft.CognitiveServices/accounts@2025-04-01-preview' = {
   name: accountName
@@ -36,7 +39,7 @@ resource account 'Microsoft.CognitiveServices/accounts@2025-04-01-preview' = {
         useMicrosoftManagedNetwork: false
       }
       ] : null )
-    disableLocalAuth: false
+    disableLocalAuth: disableLocalAuth
   }
 }
 
