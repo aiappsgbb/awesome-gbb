@@ -224,10 +224,15 @@ For custom policies, edit `ai-product-policy.xml`. Full policy reference:
 <inbound>
     <base />
 
-    <!-- 1. JWT Authentication (optional) -->
+    <!-- 1. JWT Authentication (optional). This example validates tokens for
+         the hub's gateway app (JWT-* named values). For a Foundry connection
+         with authType ProjectManagedIdentity use the MI block in
+         "Foundry project managed identity JWT" instead. -->
     <set-variable name="jwtRequired" value="true" />
 
-    <!-- 2. App Role Authorization (optional, requires JWT) -->
+    <!-- 2. App Role Authorization (optional, gateway-app tokens only:
+         project MI tokens for cognitiveservices carry no gateway roles,
+         so do not combine requiredRoles with the MI block) -->
     <set-variable name="requiredRoles" value="Model.Invoke" />
 
     <!-- 3. Model extraction and access control -->
@@ -587,7 +592,9 @@ are v1 tokens, so the issuer is `https://sts.windows.net/<tenant-id>/`:
 `entraAuth=true`. If the hub's named values read `not-configured`, write the
 literal tenant ID in the policy instead (upstream guidance; used in the
 2026-12-01 test). `jwtAudience` must equal the connection's
-`managedIdentityAudience`.
+`managedIdentityAudience`. Do not add `requiredRoles` here: tokens for the
+Cognitive Services audience carry no gateway app roles, so the role check
+would reject them.
 
 Observed on 2026-12-01 against a JWT-required product on a live hub:
 
@@ -619,7 +626,9 @@ Require specific Entra app roles (enforced after JWT validation, OR logic):
 Gateway app roles at this pin: `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`.
 Hubs set up from older revisions define `Task.ReadWrite`, `Models.Read`,
 `MCP.Read` and `Agent.Read` until the hub's Entra setup is re-run; check the
-gateway app registration before choosing `requiredRoles`.
+gateway app registration before choosing `requiredRoles`. Re-running that
+setup renames the old values in place; see `citadel-hub-deploy`
+§ "Required Entra setup for all profiles" before changing policies.
 
 ---
 

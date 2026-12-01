@@ -250,6 +250,24 @@ class CitadelHubDeployContractTests(unittest.TestCase):
                     ),
                 )
 
+    def test_entra_setup_documents_current_pin_directory_changes(self) -> None:
+        docs = self.skill + self.checklist
+        for required_text in (
+            "Cloud Application Administrator",
+            "Model.Invoke",
+            "MCP.Invoke",
+            "Agent.Invoke",
+            "validation-negative",
+            "ENTRA_CLIENT_ID",
+            "renames",
+            "requiredRoles",
+        ):
+            with self.subTest(required_text=required_text):
+                self.assertIn(required_text, docs)
+        self.assertIn("addPassword", self.skill)
+        smoke = self.skill.split("### Quick smoke (no Jupyter)", 1)[1]
+        self.assertNotIn('CLIENT_ID="$(azd env get-value AZURE_CLIENT_ID', smoke)
+
     def test_entra_secret_workaround_is_policy_compliant_and_non_destructive(
         self,
     ) -> None:
@@ -350,7 +368,7 @@ class CitadelHubDeployContractTests(unittest.TestCase):
         for required_text in (
             "azd env get-value AZURE_TENANT_ID --no-prompt",
             "azd env get-value AZURE_SUBSCRIPTION_ID --no-prompt",
-            "azd env get-value AZURE_CLIENT_ID --no-prompt",
+            "azd env get-value ENTRA_CLIENT_ID --no-prompt",
             "azd env get-value AZURE_AUDIENCE --no-prompt",
             "azd env get-value ENTRA_CLIENT_SECRET --no-prompt",
             'ACCESS_CONTRACT_SUBSCRIPTION_ID="<jwt-enabled-subscription-id>"',

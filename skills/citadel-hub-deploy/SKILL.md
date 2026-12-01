@@ -356,21 +356,43 @@ private DNS plus network reachability to the Key Vault private endpoint
 management host). Do not weaken the profile automatically just to run the
 script.
 
-The signed-in operator needs:
+The signed-in operator must be a **user** (the script reads Graph `/me`)
+and needs:
 
-- Microsoft Graph `Application.ReadWrite.All` permission or the Entra
-  **Application Developer** role to create/update the app registration,
-  service principal, and policy-compliant client secret.
+- Microsoft Graph application write **and app-role assignment** permission,
+  for example **Cloud Application Administrator** (upstream prerequisite).
+  `Application.ReadWrite.All` or the **Application Developer** role alone
+  does not cover the app-role assignments the script makes.
 - **Key Vault Secrets Officer** on the deployed vault data plane.
 - **API Management Service Contributor** on the deployed APIM service (or
   its resource group) to read/create/update JWT named values.
 
-> **Credential-policy workaround required.** The pinned `setup.ps1` calls
-> `az ad app credential reset --years 2` without `--append`. Do not use
-> `--years 2` when the tenant has a shorter credential lifetime policy, and
-> never replace credentials on a reused app registration. In the detached
-> deployment checkout, replace that command with a policy-approved UTC end
-> date and append-only rotation:
+At `62bec27` the script makes these directory changes:
+
+- creates or reuses the gateway app registration
+  `ai-citadel-gateway-<env>` and its service principal; defines the app roles
+  `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke` and the `access_as_user` scope;
+  sets `requestedAccessTokenVersion=2` and pre-authorizes Azure CLI for
+  `access_as_user`;
+- assigns `Model.Invoke` to the signed-in user;
+- creates or reuses two validation clients, `<gateway>-validation-client`
+  (`Model.Invoke`) and `<gateway>-validation-negative` (`MCP.Invoke` only),
+  and **adds a new client secret to each on every run** through Graph
+  `addPassword` with a one-year end date. Earlier secrets are not removed.
+
+It writes the positive validation client's secret to Key Vault as
+`ENTRA-APP-CLIENT-SECRET` and to azd as `ENTRA_CLIENT_SECRET`, with that
+client's ID as `ENTRA_CLIENT_ID`. `AZURE_CLIENT_ID` is the **gateway** app ID
+(the JWT audience), not the client that owns the secret. It then updates the
+four APIM `JWT-*` named values. A second `azd up` is not required.
+
+> **Credential-policy workaround.** The one-year `endDateTime` is hard-coded
+> (`[DateTime]::UtcNow.AddYears(1)` in `Initialize-ValidationClient`). Do not
+> use it when the tenant has a shorter credential lifetime policy. In the
+> detached deployment checkout only, set an approved UTC end date instead,
+> and record the expiry and rotation owner. If you reuse the gateway's own
+> app registration for any client secret, add credentials with `--append`,
+> `--display-name` and an explicit `--end-date`; never reset existing ones:
 >
 > ```powershell
 > $credentialEndDate = '<approved-UTC-end-date>'
@@ -382,17 +404,22 @@ The signed-in operator needs:
 >   --output json | ConvertFrom-Json
 > ```
 >
-> The date must satisfy the tenant's credential lifetime policy. Record the
-> expiry and rotation owner. Keep this as a deployment-only overlay; do not
-> change or repin upstream without a separately reviewed skill update.
+> Do not use `--years 2` or any lifetime above the tenant's credential
+> lifetime policy. Keep this as a deployment-only overlay.
 
-The script then creates or reuses the app registration, creates the service
-principal, appends the client secret, writes it as
-`ENTRA-APP-CLIENT-SECRET`, updates four APIM named values, and stores values
-in the selected azd environment. It configures APIM directly; a second
-`azd up` is not required. The pinned `setup.ps1` continues on a Key Vault
-secret-write failure, so its final success banner is not sufficient: treat
-a missing Key Vault secret as a failed setup and verify both data planes.
+> **Re-running setup on a hub created from an older pin renames roles in
+> place.** The script keeps role IDs and overwrites their values:
+> `Models.Read` becomes `Model.Invoke`, `MCP.Read` becomes `MCP.Invoke`,
+> `Agent.Read` becomes `Agent.Invoke` (`Task.ReadWrite` is left as is).
+> Existing assignments survive, but new tokens carry the new values, so any
+> Access Contract policy with `requiredRoles` set to an old value starts
+> returning 403. Before re-running, list the deployed product policies that
+> set `requiredRoles`, plan their update to the new values (or accept both
+> during the change), and re-run setup and update policies in the same window.
+
+The pinned `setup.ps1` continues on a Key Vault secret-write failure, so its
+final success banner is not sufficient: treat a missing Key Vault secret as a
+failed setup and verify both data planes.
 
 ```bash
 # Run from the exact detached checkout and selected azd environment on the
@@ -692,7 +719,9 @@ set +x
 # Read the active azd environment without parsing aggregate output.
 TENANT_ID="$(azd env get-value AZURE_TENANT_ID --no-prompt)"
 SUBSCRIPTION_ID="$(azd env get-value AZURE_SUBSCRIPTION_ID --no-prompt)"
-CLIENT_ID="$(azd env get-value AZURE_CLIENT_ID --no-prompt)"
+# ENTRA_CLIENT_ID is the validation client that owns ENTRA_CLIENT_SECRET;
+# AZURE_CLIENT_ID is the gateway app (audience), not a usable client.
+CLIENT_ID="$(azd env get-value ENTRA_CLIENT_ID --no-prompt)"
 AUDIENCE="$(azd env get-value AZURE_AUDIENCE --no-prompt)"
 CLIENT_SECRET="$(azd env get-value ENTRA_CLIENT_SECRET --no-prompt)"
 RESOURCE_GROUP="$(azd env get-value AZURE_RESOURCE_GROUP --no-prompt)"
@@ -945,7 +974,11 @@ pass on `rg-citadel-hub-01` (Sweden Central), at old pin
   `resources.bicep` split, new Logic App network settings, the
   `set-backend-authorization` and app-role changes that existing hubs only
   get on redeploy, and the Access Contract's managed-identity default.
-  Re-verify KI-001 to KI-003; replace the moved routing and PTU guide links.
+  Rewrite the Entra setup section for the new script (validation clients,
+  `addPassword` one-year secrets, Cloud Application Administrator, in-place
+  role renames that break old `requiredRoles`), and make the smoke use
+  `ENTRA_CLIENT_ID`. Re-verify KI-001 to KI-003; replace the moved routing
+  and PTU guide links.
   Mark the known issues as local observations (`upstream_url: null`).
 
 - **1.1.7** (2026-08) — Document the current-pin Entra setup workaround for
