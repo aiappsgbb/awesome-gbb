@@ -5,10 +5,11 @@ and costs $200-2,500/mo at baseline depending on profile — failing
 mid-deploy because of a missing provider or quota is expensive.
 
 This checklist targets pinned commit
-`63f0f812474e713916dc909494d655246783a1d9`, which is build-validated and
-live-validated for lean deployment plus core API-key gateway traffic. Positive
-client-credentials JWT validation remains tenant-policy-dependent; see
-`live-audit-notes.md`.
+`62bec276fa79caf133db752259b7b1b6479e1647`, which is build-validated; its Access
+Contracts were tested live against an existing hub. The lean deployment plus
+core API-key gateway traffic was live-validated at the previous pin
+`63f0f812474e713916dc909494d655246783a1d9`. Positive client-credentials JWT
+validation remains tenant-policy-dependent; see `live-audit-notes.md`.
 
 ---
 
@@ -202,16 +203,21 @@ azd env set AZURE_TAGS '{"costCenter":"<cc>","owner":"<email>","environment":"pi
 
 The upstream supports JWT auth on the gateway. All supplied profiles set
 `AZURE_ENTRA_AUTH=true`. After `azd up`, run
-`bicep/infra/entra-id-setup/setup.ps1`; it creates or updates the app
-registration and service principal, appends a policy-compliant client secret, writes
-`ENTRA-APP-CLIENT-SECRET` to Key Vault, configures the APIM JWT named values
-directly, and writes Entra values to the selected azd environment. No second
+`bicep/infra/entra-id-setup/setup.ps1` as a signed-in **user**. At the pinned
+commit it creates or updates the gateway app registration and service
+principal (roles `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`), assigns
+`Model.Invoke` to the signed-in user, creates two validation clients (one
+with `Model.Invoke`, one `MCP.Invoke`-only) and adds a new one-year client
+secret to each on every run, pre-authorizes Azure CLI, writes the positive
+client's secret to Key Vault as `ENTRA-APP-CLIENT-SECRET`, configures the
+APIM JWT named values directly, and writes Entra values (including
+`ENTRA_CLIENT_ID` for that client) to the selected azd environment. No second
 hub deployment is required.
 
-The pinned script currently calls `az ad app credential reset --years 2`
-without `--append`. Do not use `--years 2` when the tenant has a shorter
-credential lifetime policy, and never replace credentials on a reused app.
-Patch only the detached deployment checkout to use an approved UTC date:
+The one-year secret lifetime is hard-coded. Do not use it when the tenant has
+a shorter credential lifetime policy: patch only the detached deployment
+checkout to an approved UTC end date. Never reset existing credentials; if a
+secret is added with the CLI, use append-only rotation:
 
 ```powershell
 $credentialEndDate = '<approved-UTC-end-date>'
@@ -223,13 +229,19 @@ $secretResult = az ad app credential reset `
   --output json | ConvertFrom-Json
 ```
 
+Do not use `--years 2` or any lifetime above the policy.
+
 - [ ] End date complies with the tenant credential lifetime policy
 - [ ] Credential expiry and rotation owner recorded
+- [ ] On a hub set up from an older pin: product policies using
+      `requiredRoles` (`Models.Read`, `MCP.Read`, `Agent.Read`) planned for
+      update, because re-running setup renames those role values in place
 
 Prerequisites from the pinned script and upstream setup guide:
 
-- Microsoft Graph `Application.ReadWrite.All` permission or the Entra
-  **Application Developer** role.
+- Graph application write and app-role assignment permission, for example
+  **Cloud Application Administrator**. `Application.ReadWrite.All` or the
+  **Application Developer** role alone does not cover the role assignments.
 - **Key Vault Secrets Officer** on the deployed Key Vault data plane.
 - **API Management Service Contributor** on the APIM service or its resource
   group.

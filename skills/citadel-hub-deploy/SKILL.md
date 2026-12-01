@@ -18,7 +18,7 @@ description: >
   Foundry (use foundry-vnet-deploy or microsoft-foundry), tenant isolation
   (use azure-tenant-isolation).
 metadata:
-  version: "1.1.7"
+  version: "1.2.0"
 ---
 
 # Citadel Hub Deploy — Layer 1 Governance Hub
@@ -31,13 +31,15 @@ metadata:
 > awesome-gbb conventions (tenant isolation, MCAPS pilot tagging,
 > spoke-aware networking).
 >
-> **Pinned upstream:** `63f0f812474e713916dc909494d655246783a1d9`;
+> **Pinned upstream:** `62bec276fa79caf133db752259b7b1b6479e1647`;
 > see [`references/upstream-pin.md`](references/upstream-pin.md).
-> **Validation boundary:** the current pin is build-validated and was
-> live-deployed with the lean pilot overlay on 2026-08-19. Core APIM model
-> discovery and chat succeeded. Positive client-credentials JWT validation
-> remains unverified because the validation tenant's Conditional Access policy
-> blocked workload token issuance; see
+> **Validation boundary:** the current pin is build-validated (2026-12-01); a
+> deployed hub was compared read-only with it and a temporary Access Contract
+> built from it passed live gateway and Foundry managed-identity tests. The
+> full lean deployment was last run at the previous pin `63f0f81`
+> (2026-08-19). Positive client-credentials JWT validation remains unverified
+> because the validation tenant's Conditional Access policy blocked workload
+> token issuance; see
 > [`references/live-audit-notes.md`](references/live-audit-notes.md).
 
 [Azure-Samples / ai-hub-gateway-solution-accelerator]: https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/citadel-v1
@@ -246,7 +248,7 @@ az account set --subscription "$EXPECTED_SUBSCRIPTION_ID"
 
 # 2. Materialize and verify the exact pin. Do not replace this with
 #    branch-based azd init: citadel-v1 is mutable.
-PINNED_SHA="63f0f812474e713916dc909494d655246783a1d9"
+PINNED_SHA="62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout \
   https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator \
   my-citadel-hub
@@ -354,21 +356,43 @@ private DNS plus network reachability to the Key Vault private endpoint
 management host). Do not weaken the profile automatically just to run the
 script.
 
-The signed-in operator needs:
+The signed-in operator must be a **user** (the script reads Graph `/me`)
+and needs:
 
-- Microsoft Graph `Application.ReadWrite.All` permission or the Entra
-  **Application Developer** role to create/update the app registration,
-  service principal, and policy-compliant client secret.
+- Microsoft Graph application write **and app-role assignment** permission,
+  for example **Cloud Application Administrator** (upstream prerequisite).
+  `Application.ReadWrite.All` or the **Application Developer** role alone
+  does not cover the app-role assignments the script makes.
 - **Key Vault Secrets Officer** on the deployed vault data plane.
 - **API Management Service Contributor** on the deployed APIM service (or
   its resource group) to read/create/update JWT named values.
 
-> **Credential-policy workaround required.** The pinned `setup.ps1` calls
-> `az ad app credential reset --years 2` without `--append`. Do not use
-> `--years 2` when the tenant has a shorter credential lifetime policy, and
-> never replace credentials on a reused app registration. In the detached
-> deployment checkout, replace that command with a policy-approved UTC end
-> date and append-only rotation:
+At `62bec27` the script makes these directory changes:
+
+- creates or reuses the gateway app registration
+  `ai-citadel-gateway-<env>` and its service principal; defines the app roles
+  `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke` and the `access_as_user` scope;
+  sets `requestedAccessTokenVersion=2` and pre-authorizes Azure CLI for
+  `access_as_user`;
+- assigns `Model.Invoke` to the signed-in user;
+- creates or reuses two validation clients, `<gateway>-validation-client`
+  (`Model.Invoke`) and `<gateway>-validation-negative` (`MCP.Invoke` only),
+  and **adds a new client secret to each on every run** through Graph
+  `addPassword` with a one-year end date. Earlier secrets are not removed.
+
+It writes the positive validation client's secret to Key Vault as
+`ENTRA-APP-CLIENT-SECRET` and to azd as `ENTRA_CLIENT_SECRET`, with that
+client's ID as `ENTRA_CLIENT_ID`. `AZURE_CLIENT_ID` is the **gateway** app ID
+(the JWT audience), not the client that owns the secret. It then updates the
+four APIM `JWT-*` named values. A second `azd up` is not required.
+
+> **Credential-policy workaround.** The one-year `endDateTime` is hard-coded
+> (`[DateTime]::UtcNow.AddYears(1)` in `Initialize-ValidationClient`). Do not
+> use it when the tenant has a shorter credential lifetime policy. In the
+> detached deployment checkout only, set an approved UTC end date instead,
+> and record the expiry and rotation owner. If you reuse the gateway's own
+> app registration for any client secret, add credentials with `--append`,
+> `--display-name` and an explicit `--end-date`; never reset existing ones:
 >
 > ```powershell
 > $credentialEndDate = '<approved-UTC-end-date>'
@@ -380,17 +404,22 @@ The signed-in operator needs:
 >   --output json | ConvertFrom-Json
 > ```
 >
-> The date must satisfy the tenant's credential lifetime policy. Record the
-> expiry and rotation owner. Keep this as a deployment-only overlay; do not
-> change or repin upstream without a separately reviewed skill update.
+> Do not use `--years 2` or any lifetime above the tenant's credential
+> lifetime policy. Keep this as a deployment-only overlay.
 
-The script then creates or reuses the app registration, creates the service
-principal, appends the client secret, writes it as
-`ENTRA-APP-CLIENT-SECRET`, updates four APIM named values, and stores values
-in the selected azd environment. It configures APIM directly; a second
-`azd up` is not required. The pinned `setup.ps1` continues on a Key Vault
-secret-write failure, so its final success banner is not sufficient: treat
-a missing Key Vault secret as a failed setup and verify both data planes.
+> **Re-running setup on a hub created from an older pin renames roles in
+> place.** The script keeps role IDs and overwrites their values:
+> `Models.Read` becomes `Model.Invoke`, `MCP.Read` becomes `MCP.Invoke`,
+> `Agent.Read` becomes `Agent.Invoke` (`Task.ReadWrite` is left as is).
+> Existing assignments survive, but new tokens carry the new values, so any
+> Access Contract policy with `requiredRoles` set to an old value starts
+> returning 403. Before re-running, list the deployed product policies that
+> set `requiredRoles`, plan their update to the new values (or accept both
+> during the change), and re-run setup and update policies in the same window.
+
+The pinned `setup.ps1` continues on a Key Vault secret-write failure, so its
+final success banner is not sufficient: treat a missing Key Vault secret as a
+failed setup and verify both data planes.
 
 ```bash
 # Run from the exact detached checkout and selected azd environment on the
@@ -488,7 +517,7 @@ az account set --subscription $expectedSubscriptionId
 Assert-NativeSuccess "az account set"
 
 # Exact detached checkout + profile
-$pinnedSha = "63f0f812474e713916dc909494d655246783a1d9"
+$pinnedSha = "62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout `
   https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator `
   my-citadel-hub
@@ -690,7 +719,9 @@ set +x
 # Read the active azd environment without parsing aggregate output.
 TENANT_ID="$(azd env get-value AZURE_TENANT_ID --no-prompt)"
 SUBSCRIPTION_ID="$(azd env get-value AZURE_SUBSCRIPTION_ID --no-prompt)"
-CLIENT_ID="$(azd env get-value AZURE_CLIENT_ID --no-prompt)"
+# ENTRA_CLIENT_ID is the validation client that owns ENTRA_CLIENT_SECRET;
+# AZURE_CLIENT_ID is the gateway app (audience), not a usable client.
+CLIENT_ID="$(azd env get-value ENTRA_CLIENT_ID --no-prompt)"
 AUDIENCE="$(azd env get-value AZURE_AUDIENCE --no-prompt)"
 CLIENT_SECRET="$(azd env get-value ENTRA_CLIENT_SECRET --no-prompt)"
 RESOURCE_GROUP="$(azd env get-value AZURE_RESOURCE_GROUP --no-prompt)"
@@ -772,7 +803,9 @@ After the hub is deployed, every spoke project needs:
    KV — recommended for managed-identity-only spokes).
 4. **Optional Foundry connection** (the contract Bicep can create an
    APIM connection in a target Foundry project, so agents can
-   `client.connections.get(...)` their gateway).
+   `client.connections.get(...)` their gateway). At this pin it defaults to
+   `authType: ProjectManagedIdentity`; the product policy must validate the
+   project managed identity token for that to add any control.
 
 Naming: `{serviceCode}-{businessUnit}-{useCase}-{environment}`
 (e.g., `LLM-Healthcare-PatientAssistant-DEV`). One product per spoke,
@@ -839,26 +872,41 @@ Current-pin source/build findings:
   `main.bicepparam`; all profiles leave it disabled.
 - **Redis HA is explicit.** Profiles that enable Redis set
   `REDIS_HIGH_AVAILABILITY=Enabled`; the Redis-disabled pilot sets `Disabled`.
+- **`main.bicep` is a wrapper.** At `62bec27` it runs at subscription scope,
+  creates the resource group and calls `resources.bicep` at resource-group
+  scope. `APIM_SKU` now defaults to `Developer` upstream; every profile sets
+  it explicitly. The new Logic App private endpoint settings
+  (`LOGIC_APP_USE_PRIVATE_ENDPOINT`, default `false`) are not set by the
+  profiles.
+- **Existing hubs keep the old routing fragment.** This pin changes the
+  `set-backend-authorization` fragment (Foundry path rewrites, no
+  `api-version` on `openai/v1/` targets) and renames the gateway app roles to
+  `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`. A hub deployed from an older
+  pin keeps the old fragment and roles until it is redeployed and its Entra
+  setup re-run (observed read-only on 2026-12-01).
 
-The following observations were captured during the historical audit pass on
-`rg-citadel-hub-01` (Sweden Central), at old pin
-`f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4`:
+The following observations were first captured during the historical audit
+pass on `rg-citadel-hub-01` (Sweden Central), at old pin
+`f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4`. Items 1-3 were re-checked at
+`62bec27` on 2026-12-01; they are local observations, not upstream issues:
 
 1. **Newer GPT-5.4 models reject `max_tokens`.** A vanilla
    `chat/completions` POST with `max_tokens` returns HTTP 400 with
    `"Use 'max_completion_tokens' instead"`. The APIM passes the request
    straight through; the rejection is from the model. Update any client
-   code accordingly. *Tested 2026-05.*
+   code accordingly. *Tested 2026-05; re-tested 2026-12-01 with
+   `gpt-6-luna` (HTTP 400 `unsupported_parameter`).*
 2. **APIM subscription header is `api-key`, not
    `Ocp-Apim-Subscription-Key`.** The 4 LLM APIs override the default
    subscription-key header to match Azure OpenAI conventions. Look at
    `properties.subscriptionKeyParameterNames.header` on each API to
-   confirm.
+   confirm. *Re-tested 2026-12-01: the key in `Ocp-Apim-Subscription-Key`
+   returned 401, in `api-key` 200.*
 3. **Bicep build emits BCP318 warnings** ("module | null may be null at
    start of deployment"). These are linter advisories, not deployment
    blockers — the conditional module pattern is intentional in
    `main.bicep` (`useExistingLogAnalytics`, `useExistingVnet`,
-   `enableManagedRedis`, etc.).
+   `enableManagedRedis`, etc.). Still emitted at `62bec27` (Bicep 0.43.8).
 4. **Sub-level deploy can fail twice before succeeding** on first run
    (RBAC propagation, Cognitive Services capacity warm-up, APIM
    provisioning timing). Re-run `azd up` — `azd` is idempotent. The
@@ -874,8 +922,8 @@ The following observations were captured during the historical audit pass on
    `bicepparam`** — no need to override unless you're targeting a
    non-MCAPS sub where Defender for Cloud auto-remediation isn't an
    issue.
-8. **First-time bicep build is slow on Windows.** A 6 MB ARM JSON
-   compile from `main.bicep` (55 KB) takes ~2-5 min cold. Use
+8. **First-time bicep build is slow on Windows.** A ~5.6 MB ARM JSON
+   compile from `main.bicep` + `resources.bicep` takes ~2-5 min cold. Use
    `--outfile` not `--stdout` (large stdout buffers stall PowerShell).
 
 [limited region availability]: https://learn.microsoft.com/azure/api-management/v2-service-tiers-overview#region-availability
@@ -907,9 +955,9 @@ The following observations were captured during the historical audit pass on
 - [Quick Deployment Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/quick-deployment-guide.md)
 - [Full Deployment Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/full-deployment-guide.md)
 - [Citadel Sizing Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/citadel-sizing-guide.md)
-- [PTU Estimation Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/put-estimation-guide.md)
+- [PTU Estimation Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/ptu-estimation-guide.md)
 - [Network Approach Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/network-approach.md)
-- [LLM Routing Architecture](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-routing-architecture.md)
+- [LLM Access Guide](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/llm-access-guide.md)
 - [PII Masking via APIM](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/pii-masking-apim.md)
 - [JWT Client Identity & Permissions](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/jwt-client-identity-permissions.md)
 - [Agent Governance Toolkit Integration](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/citadel-v1/guides/agent-governance-toolkit-integration.md)
@@ -920,6 +968,18 @@ The following observations were captured during the historical audit pass on
 ---
 
 ## 13. Changelog
+
+- **1.2.0** (2026-12) — Re-pin upstream to
+  `62bec276fa79caf133db752259b7b1b6479e1647`: document the `main.bicep` /
+  `resources.bicep` split, new Logic App network settings, the
+  `set-backend-authorization` and app-role changes that existing hubs only
+  get on redeploy, and the Access Contract's managed-identity default.
+  Rewrite the Entra setup section for the new script (validation clients,
+  `addPassword` one-year secrets, Cloud Application Administrator, in-place
+  role renames that break old `requiredRoles`), and make the smoke use
+  `ENTRA_CLIENT_ID`. Re-verify KI-001 to KI-003; replace the moved routing
+  and PTU guide links.
+  Mark the known issues as local observations (`upstream_url: null`).
 
 - **1.1.7** (2026-08) — Document the current-pin Entra setup workaround for
   tenant credential lifetime policies: replace the pinned destructive

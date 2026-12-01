@@ -11,7 +11,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SKILL_DIR = ROOT / "skills" / "citadel-hub-deploy"
 PROFILES_DIR = SKILL_DIR / "references" / "profiles"
-TARGET_SHA = "63f0f812474e713916dc909494d655246783a1d9"
+TARGET_SHA = "62bec276fa79caf133db752259b7b1b6479e1647"
+CORE_LIVE_SHA = "63f0f812474e713916dc909494d655246783a1d9"
 LIVE_VALIDATED_SHA = "f2702b49f80d0ad40e227ae2ee9d8b6dd9137da4"
 
 UPSTREAM_PROFILE_ENV_VARS = {
@@ -249,6 +250,24 @@ class CitadelHubDeployContractTests(unittest.TestCase):
                     ),
                 )
 
+    def test_entra_setup_documents_current_pin_directory_changes(self) -> None:
+        docs = self.skill + self.checklist
+        for required_text in (
+            "Cloud Application Administrator",
+            "Model.Invoke",
+            "MCP.Invoke",
+            "Agent.Invoke",
+            "validation-negative",
+            "ENTRA_CLIENT_ID",
+            "renames",
+            "requiredRoles",
+        ):
+            with self.subTest(required_text=required_text):
+                self.assertIn(required_text, docs)
+        self.assertIn("addPassword", self.skill)
+        smoke = self.skill.split("### Quick smoke (no Jupyter)", 1)[1]
+        self.assertNotIn('CLIENT_ID="$(azd env get-value AZURE_CLIENT_ID', smoke)
+
     def test_entra_secret_workaround_is_policy_compliant_and_non_destructive(
         self,
     ) -> None:
@@ -349,7 +368,7 @@ class CitadelHubDeployContractTests(unittest.TestCase):
         for required_text in (
             "azd env get-value AZURE_TENANT_ID --no-prompt",
             "azd env get-value AZURE_SUBSCRIPTION_ID --no-prompt",
-            "azd env get-value AZURE_CLIENT_ID --no-prompt",
+            "azd env get-value ENTRA_CLIENT_ID --no-prompt",
             "azd env get-value AZURE_AUDIENCE --no-prompt",
             "azd env get-value ENTRA_CLIENT_SECRET --no-prompt",
             'ACCESS_CONTRACT_SUBSCRIPTION_ID="<jwt-enabled-subscription-id>"',
@@ -508,6 +527,7 @@ class CitadelHubDeployContractTests(unittest.TestCase):
         self,
     ) -> None:
         self.assertIn(TARGET_SHA, self.audit)
+        self.assertIn(CORE_LIVE_SHA, self.audit)
         self.assertIn(LIVE_VALIDATED_SHA, self.audit)
         self.assertRegex(
             self.audit,
@@ -524,7 +544,9 @@ class CitadelHubDeployContractTests(unittest.TestCase):
             ),
         )
         for required_text in (
-            "Current pin — build + live core validation",
+            "Current pin — build + live Access Contract validation",
+            "Previous pin — build + live core validation",
+            "the hub was not redeployed at this pin",
             "GET /models/models",
             "HTTP 200",
             "jwtRequired=true",

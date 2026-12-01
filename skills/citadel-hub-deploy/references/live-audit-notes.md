@@ -10,12 +10,51 @@ can re-validate the same checks against a different deployed hub
 (or re-pin upstream).
 
 > **Evidence boundary:** the skill now pins
-> `63f0f812474e713916dc909494d655246783a1d9`. The section immediately below
-> records its 2026-08-19 lean deployment and core gateway smoke. Later
-> resource counts, latency numbers, and notebook observations remain
-> historical evidence from the old live commit.
+> `62bec276fa79caf133db752259b7b1b6479e1647`. The first section below records
+> its 2026-12-01 build, read-only hub comparison and live temporary Access
+> Contract test; the hub was not redeployed at this pin. The section after it records
+> the 2026-08-19 lean deployment and core gateway smoke at the previous pin
+> `63f0f812474e713916dc909494d655246783a1d9`. Later resource counts, latency
+> numbers, and notebook observations remain historical evidence from the old
+> live commit.
 
-## Current pin — build + live core validation (2026-08-19)
+## Current pin — build + live Access Contract validation (2026-12-01)
+
+```text
+git rev-parse HEAD
+62bec276fa79caf133db752259b7b1b6479e1647
+
+az bicep build   → exit 0; 5,579,204-byte ARM JSON (Bicep CLI 0.43.8); warnings only, BCP318 still present
+az bicep build-params → exit 0; 11,192-byte parameters JSON
+```
+
+Read-only comparison with the existing hub in `rg-citadel-hub-01`
+(StandardV2, External VNet, Sweden Central): `security-handler` matches this
+pin apart from a comment; `set-backend-authorization` matches the previous
+pin; `JWT-*` named values are `not-configured`. Nothing was changed.
+
+A temporary Access Contract from this pin (direct output, product policy with
+`jwtRequired=true` for the managed-identity audience and literal tenant
+issuer, Foundry connection into a disposable project) returned live:
+
+```text
+api-key only                                  HTTP 401
+Bearer only                                   HTTP 401
+api-key + token for management.azure.com      HTTP 401
+api-key + token for cognitiveservices         HTTP 200
+max_tokens on gpt-6-luna                      HTTP 400 unsupported_parameter
+key in Ocp-Apim-Subscription-Key              HTTP 401
+prompt agent, ProjectManagedIdentity, /models HTTP 200 (agent answered)
+prompt agent, connection switched to ApiKey   HTTP 400 Upstream gateway returned Unauthorized
+```
+
+The product, its subscription and the deployment records were then deleted
+and verified absent through reads; the disposable spoke resource group was
+deleted and its Foundry account purged.
+
+## Previous pin — build + live core validation (2026-08-19)
+
+Previous pin `63f0f812474e713916dc909494d655246783a1d9`, lean deployment and core gateway smoke:
 
 The target commit was materialized as an exact detached checkout and both
 deployment entry points compiled without errors:
@@ -70,7 +109,7 @@ and the private Key Vault rejected the local host with
 secret through the private endpoint and read it back byte-for-byte
 (`KV_SECRET_MATCH`); its container, role assignment, and subnet were removed.
 No Key Vault firewall exception was introduced. Conditional Access still
-rejected workload token issuance with `AADSTS53003`. The current pin is
+rejected workload token issuance with `AADSTS53003`. That pin is
 therefore live-validated for deployment, core gateway traffic, missing-token
 JWT enforcement, and private Key Vault persistence, but not for a positive
 client-credentials dual-auth call.
@@ -92,7 +131,7 @@ enforced by the shipped profile validator:
   reachability, and explicit post-script data-plane verification.
 
 The provider, credential-lifetime, private-network, and Conditional Access
-findings above were observed live at the current pin. The APIM v2 Event Hub
+findings above were observed live at the previous pin. The APIM v2 Event Hub
 constraint remains source-reviewed rather than live-tested because the lean
 validation used Developer APIM.
 

@@ -12,7 +12,7 @@ description: >
   deploying model backends, apim backend pools, hub policy fragment deployment,
   spoke-side VNet/peering creation (use foundry-vnet-deploy).
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Citadel Spoke Onboarding — Reference Guide
@@ -35,16 +35,21 @@ through the gateway, not every agent action or a compliance certification.
 > secret pull) violates the keyless-by-mandate posture: it requires
 > the agent to hold an APIM subscription key and read it from KV at
 > runtime. Option B threads the call through a Foundry APIM connection
-> so the agent does not retrieve the subscription key. The pinned connection
-> uses `authType: ApiKey`; this is **not end-to-end keyless**. Caller-to-Foundry
-> Entra authentication, connection-managed secret custody and downstream APIM
-> authentication are separate boundaries. JWT requires its own approved setup
-> and positive/negative runtime evidence; no MI-to-APIM JWT flow is implied.
+> so the agent does not retrieve the subscription key. At the current pin the
+> Access Contract creates the connection with `authType: ProjectManagedIdentity`
+> by default: Foundry sends the project managed identity's Bearer token
+> **and** the APIM subscription key as an `api-key` custom header. This is
+> still **not end-to-end keyless**: the key is kept in the connection's
+> `metadata.customHeaders`, which a plain ARM GET of the connection returns
+> (observed 2026-12-01). The Bearer token is only checked when the product
+> policy enables the [MI JWT validation](#foundry-project-managed-identity-jwt);
+> otherwise APIM accepts the key alone. Set `authType: ApiKey` in
+> `foundryConfig` to keep the previous key-only connection.
 > If a customer insists on
 > Option A for a non-threadlight reason, document the deviation in
 > SPEC § 11b explicitly.
 
-> **Source:** [exact hub/spoke revision](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/63f0f812474e713916dc909494d655246783a1d9).
+> **Source:** [exact hub/spoke revision](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/62bec276fa79caf133db752259b7b1b6479e1647).
 > The [pin record](references/upstream-pin.md) separates source comparison from
 > live compatibility. `citadel-v1` is a freshness signal, not a deployment input.
 > **Quick link:** <https://aka.ms/ai-hub-gateway>
@@ -99,7 +104,7 @@ Materialize the exact reviewed hub revision, then follow
 checkout, deployed contract or policy to align a pin.
 
 ```bash
-PINNED_SHA="63f0f812474e713916dc909494d655246783a1d9"
+PINNED_SHA="62bec276fa79caf133db752259b7b1b6479e1647"
 git clone --filter=blob:none --no-checkout https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator.git
 cd ai-hub-gateway-solution-accelerator
 git fetch --depth 1 origin "$PINNED_SHA"
@@ -167,6 +172,9 @@ param services = [
     code: 'LLM'
     endpointSecretName: 'MYAGENT-LLM-ENDPOINT'
     apiKeySecretName: 'MYAGENT-LLM-KEY'
+    // Foundry sends the model in the body to <target>/chat/completions.
+    // Point the connection at universal-llm-api (/models), not azure-openai-api.
+    foundryApiName: 'universal-llm-api'
     policyXml: loadTextContent('ai-product-policy.xml')   // '' → use default
   }
 ]
@@ -181,6 +189,8 @@ param foundry = {
 }
 param foundryConfig = {
   connectionNamePrefix: ''                 // empty → auto from useCase naming
+  authType: 'ProjectManagedIdentity'       // default; 'ApiKey' = key-only connection
+  managedIdentityAudience: 'https://cognitiveservices.azure.com'
   deploymentInPath: 'false'                // model name in request body
   isSharedToAll: false
   inferenceAPIVersion: ''                  // empty → APIM defaults
@@ -189,10 +199,18 @@ param foundryConfig = {
   listModelsEndpoint: ''
   getModelEndpoint: ''
   deploymentProvider: ''
-  customHeaders: {}
+  customHeaders: {}                        // api-key is added automatically for MI
   authConfig: {}
 }
 ```
+
+> **Foundry target API (observed 2026-12-01).** With the connection on
+> `azure-openai-api` (`/openai`), Foundry's model lookup
+> `GET /openai/deployments/<model>` returned 200 but the inference call
+> `POST /openai/chat/completions` returned **404 `OperationNotFound`**, also
+> with `deploymentInPath: 'true'`. With `foundryApiName: 'universal-llm-api'`
+> (`/models`) both calls returned 200. Keep `azure-openai-api` first only if
+> Key Vault consumers need it, and set `foundryApiName` explicitly.
 
 ### 3. Customise the Product Policy (Optional)
 
@@ -206,11 +224,16 @@ For custom policies, edit `ai-product-policy.xml`. Full policy reference:
 <inbound>
     <base />
 
-    <!-- 1. JWT Authentication (optional) -->
+    <!-- 1. JWT Authentication (optional). This example validates tokens for
+         the hub's gateway app (JWT-* named values). For a Foundry connection
+         with authType ProjectManagedIdentity use the MI block in
+         "Foundry project managed identity JWT" instead. -->
     <set-variable name="jwtRequired" value="true" />
 
-    <!-- 2. App Role Authorization (optional, requires JWT) -->
-    <set-variable name="requiredRoles" value="Models.Read" />
+    <!-- 2. App Role Authorization (optional, gateway-app tokens only:
+         project MI tokens for cognitiveservices carry no gateway roles,
+         so do not combine requiredRoles with the MI block) -->
+    <set-variable name="requiredRoles" value="Model.Invoke" />
 
     <!-- 3. Model extraction and access control -->
     <include-fragment fragment-id="set-llm-requested-model" />
@@ -381,12 +404,22 @@ and deployment preflight; do not substitute the Toolbox or management SDK pins.
 `FOUNDRY_PROJECT_ENDPOINT` is platform-injected, never a declared service variable.
 This wiring correction is not live proof for the selected gateway/model.
 
-The [pinned connection module](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/63f0f812474e713916dc909494d655246783a1d9/bicep/infra/citadel-access-contracts/modules/foundryConnection.bicep)
-stores the APIM key in the managed connection. An Entra-authenticated caller to
-Foundry does not make that downstream credential a JWT. Observe the actual
-connection category, target and auth type through credential-free GET; never
-retrieve its secret as a probe. If end-to-end keylessness is required, stop for
-an independently supported and authorized design; no auth migration is supplied here.
+The [pinned connection module](https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/blob/62bec276fa79caf133db752259b7b1b6479e1647/bicep/infra/citadel-access-contracts/modules/foundryConnection.bicep)
+supports two `authType` values. The Access Contract defaults to
+`ProjectManagedIdentity` (the module's own default is still `ApiKey`):
+
+| `foundryConfig.authType` | What Foundry sends to APIM | Where the APIM key lives |
+|---|---|---|
+| `ProjectManagedIdentity` (contract default) | `Authorization: Bearer <project MI token for managedIdentityAudience>` + `api-key` custom header | Connection `metadata.customHeaders`; a plain ARM GET returns it |
+| `ApiKey` | `api-key` only | Connection credentials (not returned by GET) |
+
+The Bearer token is validated only if the product policy enables it; see
+[Foundry project managed identity JWT](#foundry-project-managed-identity-jwt).
+Observe the actual category, target, `authType` and `audience` through a
+GET of the connection, but do not print `metadata.customHeaders`: under
+`ProjectManagedIdentity` it holds the subscription key. Never retrieve the
+connection secret as a probe. Connection updates took about 1-5 minutes to
+reach the agent runtime in the 2026-12-01 test, so wait before re-testing.
 
 **Prompt Agents (PromptAgentDefinition):**
 
@@ -509,7 +542,7 @@ credential = DefaultAzureCredential()
 token = credential.get_token("api://<GATEWAY-APP-ID>/.default").token
 ```
 
-> ⚠️ Your spoke identity must be granted the required app role (e.g. `Models.Read`)
+> ⚠️ Your spoke identity must be granted the required app role (e.g. `Model.Invoke`)
 > on the gateway app registration. Ask the platform team to assign this via Entra ID.
 >
 > **Guides:**
@@ -537,16 +570,65 @@ Access contracts can override gateway JWT defaults per product:
 | `jwtIssuer` | `JWT-Issuer` |
 | `jwtOpenIdConfigUrl` | `JWT-OpenIdConfigUrl` |
 
+### Foundry project managed identity JWT
+
+Use this with the default `authType: ProjectManagedIdentity` connection so
+that the project's managed identity, not only the subscription key, is
+required. Managed identity tokens for `https://cognitiveservices.azure.com`
+are v1 tokens, so the issuer is `https://sts.windows.net/<tenant-id>/`:
+
+```xml
+<inbound>
+    <base />
+    <set-variable name="jwtRequired" value="true" />
+    <set-variable name="jwtAudience" value="https://cognitiveservices.azure.com" />
+    <set-variable name="jwtIssuer" value="https://sts.windows.net/{{JWT-TenantId}}/" />
+    <set-variable name="jwtOpenIdConfigUrl" value="https://login.microsoftonline.com/{{JWT-TenantId}}/v2.0/.well-known/openid-configuration" />
+    <!-- model access, token limits, etc. -->
+</inbound>
+```
+
+`{{JWT-TenantId}}` holds the tenant ID only when the hub was deployed with
+`entraAuth=true`. If the hub's named values read `not-configured`, write the
+literal tenant ID in the policy instead (upstream guidance; used in the
+2026-12-01 test). `jwtAudience` must equal the connection's
+`managedIdentityAudience`. Do not add `requiredRoles` here: tokens for the
+Cognitive Services audience carry no gateway app roles, so the role check
+would reject them.
+
+Observed on 2026-12-01 against a JWT-required product on a live hub:
+
+| Call | Result |
+|---|---|
+| `api-key` only | 401 |
+| Bearer only | 401 |
+| `api-key` + token for another audience | 401 |
+| `api-key` + token for `https://cognitiveservices.azure.com` | 200 |
+| Prompt agent, connection `ProjectManagedIdentity` | 200, model answered |
+| Prompt agent, same contract, connection `ApiKey` | 400 `Upstream gateway returned Unauthorized` |
+
+The security handler checks audience and issuer only. Any identity in the
+tenant can obtain a token for that audience (the 200 above used a user
+token), so a leaked key plus any tenant token passes. To bind the product to
+one project, add a check on the token's `appid`/`azp` claim equal to the
+project managed identity's client ID (upstream "optional hardening"; not
+tested here).
+
 ### App Role Authorization
 
 Require specific Entra app roles (enforced after JWT validation, OR logic):
 
 ```xml
 <set-variable name="jwtRequired" value="true" />
-<set-variable name="requiredRoles" value="Models.Read,Agent.Read" />
+<set-variable name="requiredRoles" value="Model.Invoke,Agent.Invoke" />
 ```
 
-Available gateway app roles: `Task.ReadWrite`, `Models.Read`, `MCP.Read`, `Agent.Read`.
+Gateway app roles at this pin: `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`.
+Hubs set up from older revisions define `Task.ReadWrite`, `Models.Read`,
+`MCP.Read` and `Agent.Read` until the hub's Entra setup is re-run; check the
+gateway app registration before choosing `requiredRoles`. Re-running that
+setup renames the old values in place; see `citadel-hub-deploy`
+§ "Required Entra setup for all profiles" before changing policies.
 
 ---
 
@@ -585,6 +667,9 @@ Key parameters (`foundry-integration/main.bicepparam`):
 | `customHeaders` | Additional headers for requests |
 
 Verify in Foundry portal: **Project → Operate → Admin → Connected resources**.
+
+The standalone template still defaults to `authType: 'ApiKey'` at this pin;
+only the Access Contract defaults to `ProjectManagedIdentity`.
 
 ---
 
@@ -654,10 +739,11 @@ a VNet-isolated spoke this means the agent must:
 - Hold a static subscription key (defeats keyless-by-mandate posture).
 
 **Option B** keeps the static key in the Foundry connection, not in agent code.
-Private networking does not alter `authType: ApiKey` into JWT. Keep caller-to-Foundry
-identity, connection custody and downstream APIM authentication distinct.
-The hub pin's positive dual-auth JWT acceptance remains separate and unproven;
-an APIM inventory match or private DNS lookup cannot close it.
+Private networking does not change the connection's `authType`. Keep
+caller-to-Foundry identity, connection custody and downstream APIM
+authentication distinct. The 2026-12-01 positive project-MI JWT result used a
+public hub and public spoke; it does not prove the private path. An APIM
+inventory match or private DNS lookup cannot close that.
 
 **Pre-flight checklist before running this skill**
 
@@ -734,7 +820,7 @@ Full policy reference with XML snippets:
 | Content Safety | `llm-content-safety` with category thresholds | Prompt Shield, content filtering (10K char limit) |
 | JWT per-product | `jwtRequired=true` | Layered auth on top of API key |
 | JWT custom IdP | `jwtAudience`, `jwtIssuer`, `jwtOpenIdConfigUrl` | Auth0, Okta, or separate Entra tenant |
-| App role authorization | `requiredRoles` (comma-separated, OR logic) | Require `Models.Read`, `Agent.Read`, etc. |
+| App role authorization | `requiredRoles` (comma-separated, OR logic) | Require `Model.Invoke`, `Agent.Invoke`, etc. |
 | Usage attribution | `appId`, `customDimension1`, `customDimension2` | Chargeback via `x-app-id`, `x-sub-agent-id`, `x-enduser-id` headers |
 | Response debug headers | `enableResponseHeaders = @(true)` | Exposes `UAIG-*` headers (auth type, model, backend, cache, region) |
 | PII anonymization | `piiAnonymizationEnabled`, confidence, exclusions, regex | Replace PII with placeholders before LLM, restore in response |
@@ -1016,6 +1102,7 @@ with Citadel.
 - [ ] Create contract folder: `contracts/<bu>-<usecase>/<env>/`
 - [ ] Configure `main.bicepparam` with hub + spoke coordinates
 - [ ] Customize product policy XML (or use default)
+- [ ] For Foundry connections: choose `authType` and, for `ProjectManagedIdentity`, add the MI JWT block to the product policy; set `foundryApiName: 'universal-llm-api'`
 - [ ] Run `what-if` to preview changes
 - [ ] Deploy with `az deployment sub create`
 - [ ] Verify APIM product and subscription created
@@ -1038,3 +1125,6 @@ with Citadel.
 | **Static models not appearing in connection metadata** | Bicep module may use dynamic discovery defaults even when staticModels passed | Set `models` directly in metadata as stringified JSON via REST PUT |
 | **Connection category `ApiKey` vs `ApiManagement`** | Portal "API Key" creates `ApiKey` category, Bicep creates `ApiManagement` | Both work for routing. `ApiManagement` is preferred (has model discovery) |
 | **Cross-region (spoke ≠ hub region)** | Foundry in northcentralus, APIM in swedencentral | Works — connection routes over public internet. VNet peering needed only for private endpoints |
+| **Agent call fails `404 OperationNotFound` on `/openai/chat/completions`** | Connection targets `azure-openai-api`; Foundry posts the model in the body to `<target>/chat/completions` | Set `foundryApiName: 'universal-llm-api'` so the connection targets `/models` (observed 2026-12-01) |
+| **Agent call fails `Upstream gateway returned Unauthorized`** | Product policy requires JWT but the connection is `ApiKey`, or `managedIdentityAudience` ≠ `jwtAudience`, or the issuer is not the v1 `sts.windows.net` issuer | Use `authType: ProjectManagedIdentity` with the matching audience; see [Foundry project managed identity JWT](#foundry-project-managed-identity-jwt) |
+| **Agent still behaves as before after a connection change** | The runtime picked up the new connection settings after about 1-5 minutes in the 2026-12-01 test | Wait a few minutes before judging a connection change |

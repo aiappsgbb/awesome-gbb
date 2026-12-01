@@ -6,14 +6,14 @@ upstream:
   type: github_repo
   repo: Azure-Samples/ai-hub-gateway-solution-accelerator
   ref: citadel-v1
-  pinned_sha: 63f0f812474e713916dc909494d655246783a1d9
+  pinned_sha: 62bec276fa79caf133db752259b7b1b6479e1647
   pinned_commit_message: |
-    Merge pull request #152 from mohamedsaif/citadel-v1
+    Merging changes to main with citadel-v1 branch (#164)
   license: MIT
   notes: |
-    This pin shares the hub's exact source revision. Consumed interfaces were
-    compared with both previous spoke pins; validation is source/file based,
-    not live hub/spoke, JWT or Foundry runtime acceptance.
+    This pin shares the hub's exact source revision. The Access Contract now
+    defaults Foundry connections to ProjectManagedIdentity. Validation script
+    is source/file based; the dated live results in section 4 are separate.
 packages: []
 docs_to_revalidate:
   - https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator/tree/citadel-v1/bicep/infra/citadel-access-contracts
@@ -29,7 +29,7 @@ validation:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    PINNED_SHA="${PINNED_SHA:-63f0f812474e713916dc909494d655246783a1d9}"
+    PINNED_SHA="${PINNED_SHA:-62bec276fa79caf133db752259b7b1b6479e1647}"
     REPO_URL="https://github.com/Azure-Samples/ai-hub-gateway-solution-accelerator"
     WORK="$(mktemp -d)"
     trap 'rm -rf "$WORK"' EXIT
@@ -51,17 +51,21 @@ validation:
     grep -R "endpointSecretName" "$WORK/repo/$CONTRACT_DIR" >/dev/null
     grep -q "scope: product.id" "$WORK/repo/$CONTRACT_DIR/modules/apimOnboardService.bicep"
     grep -q "param authType string = 'ApiKey'" "$WORK/repo/$CONTRACT_DIR/modules/foundryConnection.bicep"
+    grep -q "@allowed(\['ApiKey', 'ProjectManagedIdentity'\])" "$WORK/repo/$CONTRACT_DIR/modules/foundryConnection.bicep"
+    grep -q "param managedIdentityAudience string = 'https://cognitiveservices.azure.com'" "$WORK/repo/$CONTRACT_DIR/modules/foundryConnection.bicep"
+    grep -q "authType: foundryConfig.?authType ?? 'ProjectManagedIdentity'" "$WORK/repo/$CONTRACT_DIR/main.bicep"
+    grep -q "Foundry ProjectManagedIdentity JWT Validation Policy" "$WORK/repo/$CONTRACT_DIR/citadel-access-contracts-policy.md"
     echo "access contract schema ok"
 
-    curl -fsSI -L "$REPO_URL/tree/$PINNED_SHA/$CONTRACT_DIR" >/dev/null
-    curl -fsSI -L "$REPO_URL/blob/$PINNED_SHA/$CONTRACT_DIR/citadel-access-contracts-policy.md" >/dev/null
+    curl -fsSI -L --retry 4 --retry-all-errors --retry-delay 10 "$REPO_URL/tree/$PINNED_SHA/$CONTRACT_DIR" >/dev/null
+    curl -fsSI -L --retry 4 --retry-all-errors --retry-delay 10 "$REPO_URL/blob/$PINNED_SHA/$CONTRACT_DIR/citadel-access-contracts-policy.md" >/dev/null
     echo "policy docs link check ok"
   expected_output:
     - "pinned source checkout ok"
     - "access contract schema ok"
     - "policy docs link check ok"
   failure_signatures: []
-last_validated: 2026-09-17
+last_validated: 2026-12-01
 validated_by: copilot-bot
 known_issues_count: 0
 ---
@@ -81,11 +85,11 @@ Keep them in sync.
 |-------|-------|
 | **Upstream** | `Azure-Samples/ai-hub-gateway-solution-accelerator` |
 | **Branch / tag** | `citadel-v1` |
-| **Pinned SHA** | `63f0f812474e713916dc909494d655246783a1d9` |
-| **Pinned commit subject** | `Merge pull request #152 from mohamedsaif/citadel-v1` |
+| **Pinned SHA** | `62bec276fa79caf133db752259b7b1b6479e1647` |
+| **Pinned commit subject** | `Merging changes to main with citadel-v1 branch (#164)` |
 | **License** | `MIT` |
 | **First authored against** | `2026-05-15` |
-| **Last source re-validation** | `2026-09-17`; not live acceptance |
+| **Last source re-validation** | `2026-12-01`; live results in § 4 |
 
 Refresh procedure:
 ```bash
@@ -126,11 +130,44 @@ the source being validated.
 | Check | Result | Evidence |
 |-------|--------|----------|
 | Exact pinned source | ✅ | `pinned source checkout ok` |
-| Access Contract schema | ✅ | `access contract schema ok` |
+| Access Contract schema (incl. MI default) | ✅ | `access contract schema ok` |
 | Policy docs | ✅ | `policy docs link check ok` |
 
+### Re-pin `63f0f81` → `62bec27` (2026-12-01)
+
+| Consumed surface | Source delta |
+|---|---|
+| `main.bicep` Foundry connection | `authType` now defaults to `ProjectManagedIdentity` (`foundryConfig.?authType`), with `managedIdentityAudience` default `https://cognitiveservices.azure.com`. Outputs add `authType` and `managedIdentityAudience`. |
+| `modules/foundryConnection.bicep` | Allows `ApiKey` and `ProjectManagedIdentity`; module default stays `ApiKey`. Under MI the subscription key moves from `credentials.key` into `metadata.customHeaders` as `api-key`, credentials are empty and `audience` is set. |
+| `main.bicep` services | Optional `foundryApiName`, `assetEndpoints`, `publishAllAssetEndpoints` for multi-asset products. Existing `endpointSecretName` / `apiKeySecretName` behaviour retained. |
+| Policy guide | New "Foundry ProjectManagedIdentity JWT Validation Policy" section; gateway app roles renamed to `Model.Invoke`, `MCP.Invoke`, `Agent.Invoke`. |
+| Default LLM policy, `foundry-integration/` | Unchanged; the standalone template still defaults to `ApiKey`. |
+
+### Live result — 2026-12-01 (run `b4c1201`)
+
+A temporary Access Contract built from this pin was deployed to an existing
+Citadel hub (APIM StandardV2, Sweden Central) with direct output (no Key
+Vault), a product policy setting `jwtRequired=true` with the managed-identity
+audience/issuer and the literal tenant ID (the hub's `JWT-*` named values
+were `not-configured`), and a Foundry connection into a disposable Foundry
+project. `what-if` reported only `Create` operations on the hub.
+
+| Surface | Outcome |
+|---|---|
+| Connection GET | `category=ApiManagement`, `authType=ProjectManagedIdentity`, `audience=https://cognitiveservices.azure.com`, credentials empty, `metadata.customHeaders` contains `api-key` (returned by a plain GET) |
+| Direct calls | `api-key` only 401; Bearer only 401; wrong-audience token 401; `api-key` + `cognitiveservices` user token 200; disallowed model 403 |
+| Prompt agent via `azure-openai-api` target | `GET /openai/deployments/gpt-6-luna` 200, `POST /openai/chat/completions` 404 `OperationNotFound` (also with `deploymentInPath: 'true'`) |
+| Prompt agent via `universal-llm-api` target (`foundryApiName`) | `GET /models/deployments/gpt-6-luna` 200, `POST /models/chat/completions` 200, agent answered |
+| Same contract, connection switched to `ApiKey` | First call after the switch still passed (propagation lag); after ~5 min: 400 `Upstream gateway returned Unauthorized` |
+| Cleanup | Product (with subscription), hub deployment record, subscription deployment record, disposable resource group and purged Foundry account all verified absent through reads |
+
+Not tested: the `appid`/`azp` hardening, private networking, Hosted agents
+and Key Vault secret publication.
+
+### Earlier comparisons
+
 The prior `08294f09a70833e282776a07fe7f97a6aead55b1` and
-`6820ddb822730162858dfd6dc30eaab9e811a062` are both ancestors of the selected
+`6820ddb822730162858dfd6dc30eaab9e811a062` are both ancestors of the previous
 hub pin, not newer fixes being rolled back. Their consumed Access Contract /
 standalone Foundry integration trees are byte-identical to each other.
 The comparison from `6820ddb` to `63f0f81` found:

@@ -208,6 +208,10 @@ class PublishedContractTests(unittest.TestCase):
         text = (SKILL / "SKILL.md").read_text()
         self.assertIn("not end-to-end keyless", text)
         self.assertIn("authType: ApiKey", text)
+        self.assertIn("authType: ProjectManagedIdentity", text)
+        self.assertIn("metadata.customHeaders", text)
+        self.assertIn("### Foundry project managed identity JWT", text)
+        self.assertIn("https://sts.windows.net/{{JWT-TenantId}}/", text)
         self.assertNotIn("APIM enforces JWT\n> validation on the project's MI token", text)
         self.assertNotIn("APIM enforces JWT validation on\nthe project's MI token", text)
 
