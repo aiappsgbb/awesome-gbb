@@ -18,6 +18,11 @@ FIXTURE = (
 
 
 class AzureMonitorAlertBaselineFixtureContractTests(unittest.TestCase):
+    def test_azure_identity_fixture_floor_matches_current_pin(self) -> None:
+        fixture = FIXTURE.read_text(encoding="utf-8")
+
+        self.assertIn('"azure-identity~=1.27.1"', fixture)
+
     def test_first_action_is_standalone_skill_breadcrumb(self) -> None:
         fixture = FIXTURE.read_text(encoding="utf-8")
         bash_blocks = re.findall(r"```bash\n(.*?)```", fixture, re.DOTALL)

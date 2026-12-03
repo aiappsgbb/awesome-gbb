@@ -76,7 +76,7 @@ The exact CLI invocation — run it verbatim, no improvisation:
 
 ```bash
 cd skills/azure-monitor-alert-baseline/references/python
-pip install --quiet "azure-mgmt-monitor~=7.0.0" "azure-identity~=1.25.0" "pyyaml~=6.0.0"
+pip install --quiet "azure-mgmt-monitor~=7.0.0" "azure-identity~=1.27.1" "pyyaml~=6.0.0"
 mkdir -p out
 python __main__.py \
     --subscription-id "$AZURE_SUBSCRIPTION_ID" \
