@@ -13,8 +13,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 BOT = ROOT / "skills/foundry-teams-bot/templates/copilot"
+PIN = ROOT / "skills/foundry-teams-bot/references/upstream-pin.md"
 sys.path.insert(0, str(ROOT / "skills/foundry-hosted-agents/references/python"))
 sys.path.insert(0, str(BOT))
 from invocation_custody import ExistingInvocation, InvocationJournal, invocation_events
@@ -133,6 +136,30 @@ class TeamsCustodyTests(unittest.IsolatedAsyncioTestCase):
             os.chmod(tmp, 0o755)
             with self.assertRaises(ValueError):
                 InvocationJournal(activity)
+
+
+class TeamsDependencyPinTests(unittest.TestCase):
+    def test_refreshed_dependency_floors_match_pin_and_validation_script(self):
+        packages = {
+            "microsoft-agents-activity": "1.10.0",
+            "microsoft-agents-authentication-msal": "1.10.0",
+            "microsoft-agents-hosting-aiohttp": "1.10.0",
+            "microsoft-agents-hosting-core": "1.10.0",
+            "microsoft-agents-hosting-teams": "1.10.0",
+            "azure-identity": "1.27.1",
+        }
+        frontmatter = PIN.read_text(encoding="utf-8").split("---", 2)[1]
+        pin = yaml.safe_load(frontmatter)
+        pinned_versions = {package["name"]: package["version"] for package in pin["packages"]}
+        script = pin["validation"]["script"]
+        requirements = (BOT / "requirements.txt").read_text(encoding="utf-8")
+
+        for package, version in packages.items():
+            specifier = f"{package}~={version}"
+            with self.subTest(package=package):
+                self.assertEqual(pinned_versions[package], version)
+                self.assertIn(f'"{specifier}"', script)
+                self.assertIn(specifier, requirements)
 
 
 if __name__ == "__main__":

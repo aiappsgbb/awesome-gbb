@@ -11,7 +11,7 @@ description: >
   tabs, message extensions or Adaptive Card UX without a Foundry agent (use the official
   teams-app-developer skill from the Microsoft 365 Agents Toolkit plugin).
 metadata:
-  version: "2.1.1"
+  version: "2.1.2"
 ---
 
 # Foundry Teams Bot
