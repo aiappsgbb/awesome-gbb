@@ -40,7 +40,7 @@ packages:
       Async Cosmos MCP path requires the >=4.15 query_items signature discipline documented in SKILL.md.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       Keyless Azure SDK authentication floor from the reference requirements.
@@ -88,7 +88,7 @@ validation:
       "mcp~=1.29.0" \
       "azure-mgmt-appcontainers~=5.1.0" \
       "azure-cosmos~=4.17.1" \
-      "azure-identity~=1.27.0" \
+      "azure-identity~=1.27.1" \
       "azure-keyvault-secrets~=4.12.0" \
       "aiohttp~=3.14.3"
     python - <<'PY'
@@ -119,7 +119,7 @@ validation:
     - "ok jobs api preserved"
     - "ok foundry-mcp-aca imports"
 
-last_validated: 2026-11-29
+last_validated: 2026-12-03
 validated_by: copilot-bot
 known_issues_count: 1
 ---
