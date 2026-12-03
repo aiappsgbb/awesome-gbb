@@ -27,7 +27,7 @@ upstream:
 packages:
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/identity/azure-identity/CHANGELOG.md
     notes: |
       Pinned to match peer skills' baseline (foundry-prompt-agents,
@@ -53,7 +53,7 @@ validation:
     # ── Identity import smoke (capability-host CRUD is REST-only)
     python3 -m venv .venv
     . .venv/bin/activate
-    pip install --quiet "azure-identity~=1.27.0"
+    pip install --quiet "azure-identity~=1.27.1"
     python3 -c "
     from azure.identity import DefaultAzureCredential
     print('caphost-identity-import-ok')
@@ -77,7 +77,7 @@ validation:
     - "ModuleNotFoundError"
     - "is not in the 'cognitiveservices' command group"
 
-last_validated: 2026-11-29
+last_validated: 2026-12-03
 validated_by: copilot-bot
 known_issues_count: 0
 ---

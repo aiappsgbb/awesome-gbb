@@ -248,6 +248,28 @@ class FoundryCaphostLifecycleFixtureContractTests(unittest.TestCase):
         )
         self.assertGreaterEqual(version, (2, 0, 0))
 
+    def test_identity_refresh_matches_pin_script_and_live_fixture(self) -> None:
+        fixture = FIXTURE.read_text(encoding="utf-8")
+        skill = SKILL.read_text(encoding="utf-8")
+        pin = PIN.read_text(encoding="utf-8")
+        _, frontmatter, _ = pin.split("---", 2)
+        contract = yaml.safe_load(frontmatter)
+        package = next(
+            item
+            for item in contract["packages"]
+            if item["name"] == "azure-identity"
+        )
+
+        self.assertEqual("1.27.1", package["version"])
+        self.assertIn('"azure-identity~=1.27.1"', contract["validation"]["script"])
+        self.assertIn('"azure-identity~=1.27.1"', fixture)
+
+        _, skill_frontmatter, _ = skill.split("---", 2)
+        self.assertEqual(
+            "2.0.4",
+            yaml.safe_load(skill_frontmatter)["metadata"]["version"],
+        )
+
     def test_rest_long_running_operations_reach_terminal_success(self) -> None:
         fixture = FIXTURE.read_text(encoding="utf-8")
         skill = SKILL.read_text(encoding="utf-8")
