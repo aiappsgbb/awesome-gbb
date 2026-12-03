@@ -20,7 +20,7 @@ packages:
       PromptAgentDefinition is the key class. GA since 2.0.0.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       DefaultAzureCredential for authentication. Stable, low churn.
@@ -69,7 +69,7 @@ validation:
     set -euo pipefail
     python -m venv .venv-prompt-agents
     . .venv-prompt-agents/bin/activate
-    pip install --quiet "azure-ai-projects~=${PINNED_VERSION:-2.11.0}" "azure-identity~=1.27.0" "httpx~=0.28.1"
+    pip install --quiet "azure-ai-projects~=${PINNED_VERSION:-2.11.0}" "azure-identity~=1.27.1" "httpx~=0.28.1"
     python -c "
     from azure.ai.projects import AIProjectClient
     from azure.ai.projects.models import PromptAgentDefinition
@@ -87,7 +87,7 @@ validation:
     - "import ok: MCPTool"
     - "import ok: DefaultAzureCredential"
 
-last_validated: 2026-11-30
+last_validated: 2026-12-03
 validated_by: copilot-bot
 ---
 

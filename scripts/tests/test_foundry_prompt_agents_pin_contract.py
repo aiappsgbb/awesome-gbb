@@ -14,6 +14,20 @@ SKILL = ROOT / "skills" / "foundry-prompt-agents" / "SKILL.md"
 
 
 class FoundryPromptAgentsPinContractTests(unittest.TestCase):
+    def test_validation_uses_refreshed_identity_pin(self) -> None:
+        raw = PIN.read_text(encoding="utf-8")
+        _, frontmatter, _ = raw.split("---", 2)
+        metadata = yaml.safe_load(frontmatter)
+        packages = {package["name"]: package["version"] for package in metadata["packages"]}
+        script = metadata["validation"]["script"]
+        requirements = (PIN.parents[1] / "tests" / "requirements.txt").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertEqual("1.27.1", packages["azure-identity"])
+        self.assertIn('"azure-identity~=1.27.1"', script)
+        self.assertIn("azure-identity~=1.27.1", requirements)
+
     def test_validation_installs_bounded_httpx_dependency(self) -> None:
         raw = PIN.read_text(encoding="utf-8")
         _, frontmatter, _ = raw.split("---", 2)
