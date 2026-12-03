@@ -19,7 +19,7 @@ description: >
   quality benchmarks (use token-economics), pricing for
   non-Azure-OpenAI services.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # PAYGO vs PTU Cost Analyzer
