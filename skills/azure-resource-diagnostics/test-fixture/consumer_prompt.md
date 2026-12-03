@@ -28,7 +28,7 @@ az account show --output table || echo "(az cache not inherited)"
 ```bash
 pip install -q "azure-mgmt-monitor~=6.0.0" \
                 "azure-mgmt-resource~=23.1.0" \
-                "azure-identity~=1.19.0"
+                "azure-identity~=1.27.1"
 mkdir -p out/ard-smoke
 AZURE_RESOURCE_DIAGNOSTICS_OUT=out/ard-smoke \
   python skills/azure-resource-diagnostics/references/python/__main__.py \

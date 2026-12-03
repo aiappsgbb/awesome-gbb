@@ -17,7 +17,7 @@ description: >
   diagnostic settings, log-category policy authoring, querying the logs
   themselves, or metric-alert coverage (use azure-monitor-alert-baseline).
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # azure-resource-diagnostics
