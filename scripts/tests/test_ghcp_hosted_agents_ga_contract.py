@@ -41,7 +41,7 @@ class GhcpHostedAgentsGaContractTests(unittest.TestCase):
 
     def test_skill_version_and_legacy_deploy_contract(self) -> None:
         frontmatter = yaml.safe_load(self.skill.split("---")[1])
-        self.assertEqual(frontmatter["metadata"]["version"], "4.0.2")
+        self.assertEqual(frontmatter["metadata"]["version"], "4.0.3")
         self.assertLessEqual(len(frontmatter["description"]), 1024)
         for stale in (
             "## agent.yaml",
@@ -428,14 +428,30 @@ class GhcpHostedAgentsGaContractTests(unittest.TestCase):
 
     def test_pin_audit_trail_is_current_dated(self) -> None:
         frontmatter = yaml.safe_load(self.pin.split("---")[1])
-        # SDK 2.0.4 pin refresh on 2026-11-30 (validate-pins CI); the SDK 2.0
-        # live validation (2026-11-20) and the 2026-08-05 RBAC correction stay
-        # in the audit trail as prior validations.
-        self.assertEqual(str(frontmatter["last_validated"]), "2026-11-30")
+        # SDK 2.0.6 and azure-identity 1.27.1 pin refresh on 2026-12-03
+        # (validate-pins CI); the 2026-11-20 live validation and 2026-08-05
+        # RBAC correction stay in the audit trail as prior validations.
+        self.assertEqual(str(frontmatter["last_validated"]), "2026-12-03")
         self.assertEqual(frontmatter["validated_by"], "copilot-bot")
         self.assertIn("`2026-11-20`", self.pin)
         self.assertIn("`2026-08-05`", self.pin)
         self.assertNotIn("2026-07-14b", self.pin)
+
+    def test_refreshed_package_versions_and_caps(self) -> None:
+        frontmatter = yaml.safe_load(self.pin.split("---")[1])
+        versions = {
+            package["name"]: package["version"] for package in frontmatter["packages"]
+        }
+        self.assertEqual(versions["microsoft-copilot-sdk"], "2.0.6")
+        self.assertEqual(versions["azure-identity"], "1.27.1")
+        validation_script = frontmatter["validation"]["script"]
+        self.assertIn('"microsoft-copilot-sdk~=2.0.6"', validation_script)
+        self.assertIn('"azure-identity~=1.27.1"', validation_script)
+        self.assertIn(
+            '"azure-ai-agentserver-invocations~=${PINNED_VERSION:-1.3.0}"',
+            validation_script,
+        )
+        self.assertIn('"azure-identity~=1.27.1"', self.fixture)
 
     def test_pin_states_only_observed_blueprint_conclusion(self) -> None:
         # The A/B proof establishes only that a successful inference run had zero

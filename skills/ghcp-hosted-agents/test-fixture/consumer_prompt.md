@@ -263,7 +263,7 @@ Create an isolated virtual environment and install the bounded stable stack:
 python3 -m venv /tmp/ghcp-hosted-agents-venv
 /tmp/ghcp-hosted-agents-venv/bin/pip install --quiet \
   "azure-ai-projects~=2.3.0" \
-  "azure-identity~=1.25.3" \
+  "azure-identity~=1.27.1" \
   "httpx~=0.28.1"
 ```
 
