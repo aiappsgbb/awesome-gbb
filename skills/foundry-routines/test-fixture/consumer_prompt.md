@@ -87,7 +87,7 @@ Run this block verbatim:
 
 ```bash
 set -euo pipefail
-pip install --quiet "azure-ai-projects~=2.11.0" "azure-identity~=1.27.0" "httpx~=0.28.1"
+pip install --quiet "azure-ai-projects~=2.11.0" "azure-identity~=1.27.1" "httpx~=0.28.1"
 python3 - <<'PY'
 import azure.ai.projects as projects
 
