@@ -78,7 +78,7 @@ The exact CLI invocation — run it verbatim, no improvisation:
 
 ```bash
 cd skills/foundry-rbac-audit/references/python
-pip install --quiet "azure-mgmt-authorization~=4.0.0" "azure-identity~=1.25.0"
+pip install --quiet "azure-mgmt-authorization~=4.0.0" "azure-identity~=1.27.1"
 mkdir -p out
 python __main__.py \
     --subscription-id "$AZURE_SUBSCRIPTION_ID" \
