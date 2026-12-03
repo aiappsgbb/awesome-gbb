@@ -118,7 +118,7 @@ Install the identity package the skill uses (the cap window matches
 
 ```bash
 pip install --quiet --upgrade \
-  "azure-identity~=1.25.3"
+  "azure-identity~=1.27.1"
 ```
 
 ---
