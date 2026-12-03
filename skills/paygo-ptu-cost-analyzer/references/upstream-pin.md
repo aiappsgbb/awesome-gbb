@@ -63,7 +63,7 @@ packages:
       pyplot import — required when no DISPLAY).
   - name: azure-identity
     source: pypi
-    version: "~=1.27.0"
+    version: "~=1.27.1"
     upstream_changelog: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/identity/azure-identity/CHANGELOG.md
     notes: |
       Used by the `--workspace` (Log Analytics) path and the router-aware
@@ -130,7 +130,7 @@ validation:
       "pandas~=3.0.3" \
       "numpy~=2.4.6" \
       "matplotlib~=3.11.0" \
-      "azure-identity~=1.27.0" \
+      "azure-identity~=1.27.1" \
       "azure-monitor-query~=2.0.0"
     python - <<'PY'
     import pandas as pd
@@ -181,8 +181,8 @@ validation:
     - "AttributeError"
     - "AssertionError"
 
-last_validated: "2026-11-21"
-validated_by: ricchi
+last_validated: "2026-12-03"
+validated_by: copilot-bot
 known_issues_count: 5
 re_pin_log:
   - "2026-05-18: initial pin v1.0.0 (ricchi)"
@@ -236,7 +236,7 @@ keeps it for `--workspace` mode — see § 5, KI-002).
 | `pandas` | PyPI | `~=3.0.3` | Dataframe + datetime parsing |
 | `numpy` | PyPI | `~=2.4.6` | Vectorised math + percentile |
 | `matplotlib` | PyPI | `~=3.11.0` | Headless Agg backend |
-| `azure-identity` | PyPI | `~=1.27.0` | `DefaultAzureCredential` (KQL path + router `--router-resource`) |
+| `azure-identity` | PyPI | `~=1.27.1` | `DefaultAzureCredential` (KQL path + router `--router-resource`) |
 | `azure-monitor-query` | PyPI | `~=2.0.0` | `LogsQueryClient` (KQL path only) |
 
 Cap pattern is PEP 440 compatible-release per AGENTS.md § 9.5. Patch
@@ -267,7 +267,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install --quiet --upgrade pip
 pip install --quiet \
   "pandas~=3.0.3" "numpy~=2.4.6" "matplotlib~=3.11.0" \
-  "azure-identity~=1.27.0" "azure-monitor-query~=2.0.0"
+  "azure-identity~=1.27.1" "azure-monitor-query~=2.0.0"
 python - <<'PY'
 import pandas as pd, numpy as np, matplotlib
 matplotlib.use("Agg")
