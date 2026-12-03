@@ -16,7 +16,7 @@ description: >
   different API surface; DO NOT USE FOR: log alerts (Log Analytics scheduled
   query rules) — metric alerts only.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # azure-monitor-alert-baseline
