@@ -28,7 +28,7 @@ packages:
       no MAF imports. The adapter retains the legacy InlineSkill constructor.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       AzureCliCredential used for isolated manual live validation.
@@ -64,7 +64,7 @@ validation:
     set -euo pipefail
     python -m venv .venv
     . .venv/bin/activate
-    pip install --quiet "azure-ai-projects~=2.11.0" "agent-framework-core~=1.26.0" "azure-identity~=1.27.0" "httpx~=0.28.1"
+    pip install --quiet "azure-ai-projects~=2.11.0" "agent-framework-core~=1.26.0" "azure-identity~=1.27.1" "httpx~=0.28.1"
     python - <<'PY'
     from azure.ai.projects import AIProjectClient
     from azure.identity import DefaultAzureCredential
@@ -86,7 +86,7 @@ validation:
     - "ok foundry-skill-catalog imports"
     - "ok native Skills version methods"
 
-last_validated: 2026-11-29
+last_validated: 2026-12-03
 validated_by: copilot-bot
 known_issues_count: 1
 ---

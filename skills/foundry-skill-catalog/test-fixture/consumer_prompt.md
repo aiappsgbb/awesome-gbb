@@ -44,7 +44,7 @@ an unknown outcome. Never use a standing domain skill.
 ## Step 1 - Isolated build-only client
 
 In a workflow scratch virtual environment install `azure-ai-projects~=2.6.0`,
-`azure-identity~=1.25.3` and `httpx~=0.28.1`. Do not install MAF: this fixture
+`azure-identity~=1.27.1` and `httpx~=0.28.1`. Do not install MAF: this fixture
 checks native package access only. Construct a synchronous `AIProjectClient`
 for the provided endpoint with the existing credential and `allow_preview=True`.
 No model deployment or inference is required.
@@ -58,7 +58,7 @@ is not permission to create a fresh name or retry an uncertain mutation.
 set -euo pipefail
 python3 -m venv "${GITHUB_WORKSPACE}/.scratch/foundry-skill-catalog/venv"
 source "${GITHUB_WORKSPACE}/.scratch/foundry-skill-catalog/venv/bin/activate"
-python -m pip install --quiet "azure-ai-projects~=2.6.0" "azure-identity~=1.25.3" "httpx~=0.28.1"
+python -m pip install --quiet "azure-ai-projects~=2.6.0" "azure-identity~=1.27.1" "httpx~=0.28.1"
 python -m unittest discover -s skills/foundry-skill-catalog/tests -p test_native_smoke.py
 python skills/foundry-skill-catalog/test-fixture/native_smoke.py
 ```

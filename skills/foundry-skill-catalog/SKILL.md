@@ -16,7 +16,7 @@ description: >
   (use foundry-toolbox), file-system SkillsProvider wiring (use
   foundry-hosted-agents), generic hosted-agent runtime.
 metadata:
-  version: "2.2.1"
+  version: "2.2.2"
 ---
 
 # Foundry Skills Catalog — Reference Guide
