@@ -251,17 +251,22 @@ class FoundryRoutinesFixtureContractTests(unittest.TestCase):
         self.assertGreaterEqual(version, (1, 0, 3))
 
     def test_install_contract_uses_current_bounded_dependencies(self) -> None:
-        expected = (
+        skill_expected = (
             '"azure-ai-projects~=2.11.0" '
             '"azure-identity~=1.27.0" '
             '"httpx~=0.28.1"'
         )
-        self.assertIn(expected, SKILL.read_text(encoding="utf-8"))
-        self.assertIn(expected, FIXTURE.read_text(encoding="utf-8"))
+        fixture_expected = (
+            '"azure-ai-projects~=2.11.0" '
+            '"azure-identity~=1.27.1" '
+            '"httpx~=0.28.1"'
+        )
+        self.assertIn(skill_expected, SKILL.read_text(encoding="utf-8"))
+        self.assertIn(fixture_expected, FIXTURE.read_text(encoding="utf-8"))
 
         pin = PIN.read_text(encoding="utf-8")
         self.assertIn('"azure-ai-projects~=${PINNED_VERSION:-2.11.0}"', pin)
-        self.assertIn('"azure-identity~=1.27.0"', pin)
+        self.assertIn('"azure-identity~=1.27.1"', pin)
         self.assertIn('"httpx~=0.28.1"', pin)
 
     def test_pin_audit_trail_matches_current_frontmatter(self) -> None:
