@@ -306,7 +306,7 @@ class HarnessCiAuthTests(unittest.TestCase):
             "azure-ai-agentserver-core": "2.3.0",
             "azure-ai-agentserver-responses": "2.4.0",
             "azure-ai-agentserver-invocations": "1.3.0",
-            "azure-identity": "1.27.0",
+            "azure-identity": "1.27.1",
         }
         namespace["version"] = versions.__getitem__
         error = namespace["SmokeFailure"]
@@ -326,7 +326,7 @@ class HarnessCiAuthTests(unittest.TestCase):
                 patch.object(sys, "executable", str(executable)),
             ):
                 self.assertEqual(namespace["validate_runtime"](), versions)
-                for invalid in ("1.19.0", "1.26.9", "1.27.0b1", "1.28.0"):
+                for invalid in ("1.19.0", "1.26.9", "1.27.0", "1.27.0b1", "1.28.0"):
                     versions["azure-identity"] = invalid
                     with self.subTest(version=invalid), self.assertRaises(error):
                         namespace["validate_runtime"]()

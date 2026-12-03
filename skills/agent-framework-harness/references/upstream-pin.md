@@ -58,7 +58,7 @@ packages:
     notes: Exact prerelease pin for optional shell tooling.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
 
 docs_to_revalidate:
@@ -111,7 +111,7 @@ validation:
       "azure-ai-agentserver-responses~=2.4.0" \
       "azure-ai-agentserver-invocations~=1.3.0" \
       "agent-framework-tools==1.0.0b261112" \
-      "azure-identity~=1.27.0"
+      "azure-identity~=1.27.1"
     "$VENV_PYTHON" \
       "$PIN_VALIDATION_REPO_ROOT/skills/agent-framework-harness/references/python/test_harness_contract.py"
   expected_output:
@@ -128,8 +128,8 @@ validation:
     - "ModuleNotFoundError"
     - "FileNotFoundError"
 
-last_validated: 2026-11-30
-validated_by: unsafecode
+last_validated: 2026-12-03
+validated_by: copilot-bot
 known_issues_count: 4
 ---
 
