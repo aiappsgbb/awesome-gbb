@@ -43,7 +43,7 @@ packages:
       Async Cosmos DB SDK used by the durable control store.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
     notes: |
       Managed identity auth for the app, worker, and callback delivery path.
@@ -154,7 +154,7 @@ validation:
     python -m venv .venv
     . .venv/bin/activate
     export PYTHONPATH="$REPO_ROOT/skills/foundry-mcp-aca-jobs/references/python${PYTHONPATH:+:$PYTHONPATH}"
-    pip install --quiet       "fastmcp~=4.0.1"       "fastmcp-tasks~=4.0.1"       "mcp~=2.3.0"       "azure-cosmos[aio]~=4.17.1"       "azure-identity~=1.27.0"       "azure-keyvault-secrets~=4.12.0"       "azure-mgmt-appcontainers~=5.1.0"       "azure-monitor-opentelemetry~=1.8.12"       "azure-storage-blob[aio]~=12.31.1"       "httpx~=0.28.1"       "pydantic~=2.13.5"       "uvicorn~=0.52.4"       "azure-ai-projects~=2.3.0"
+    pip install --quiet       "fastmcp~=4.0.1"       "fastmcp-tasks~=4.0.1"       "mcp~=2.3.0"       "azure-cosmos[aio]~=4.17.1"       "azure-identity~=1.27.1"       "azure-keyvault-secrets~=4.12.0"       "azure-mgmt-appcontainers~=5.1.0"       "azure-monitor-opentelemetry~=1.8.12"       "azure-storage-blob[aio]~=12.31.1"       "httpx~=0.28.1"       "pydantic~=2.13.5"       "uvicorn~=0.52.4"       "azure-ai-projects~=2.3.0"
     python - <<'PY'
     import inspect
     from azure.mgmt.appcontainers.operations import JobsOperations, JobsExecutionsOperations
@@ -216,7 +216,7 @@ validation:
     - "ok azure ai projects prompt mcp authorization surface"
     - "ok foundry-mcp-aca-jobs imports"
 
-last_validated: 2026-11-30
+last_validated: 2026-12-03
 validated_by: copilot-bot
 known_issues_count: 2
 ---
@@ -234,7 +234,7 @@ Foundry MCP pattern. It intentionally avoids live Azure validation.
 | `fastmcp-tasks` | PyPI | **4.0.1** | SEP-2663 Tasks adapter |
 | `mcp` | PyPI | **2.3.0** | MCP protocol package |
 | `azure-cosmos[aio]` | PyPI | **4.17.1** | Async control-store SDK |
-| `azure-identity` | PyPI | **1.27.0** | Managed identity auth |
+| `azure-identity` | PyPI | **1.27.1** | Managed identity auth |
 | `azure-keyvault-secrets` | PyPI | **4.12.0** | Optional callback secret path |
 | `azure-mgmt-appcontainers` | PyPI | **5.1.0** | ACA Job control-plane SDK |
 | `azure-monitor-opentelemetry` | PyPI | **1.8.12** | Safe telemetry bridge |

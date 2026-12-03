@@ -3,7 +3,7 @@ name = "foundry-mcp-aca-jobs-converge-image"
 version = "1.0.0"
 requires-python = ">=3.12"
 dependencies = [
-  "azure-identity~=1.27.0",
+  "azure-identity~=1.27.1",
   "azure-mgmt-appcontainers~=5.1.0",
 ]
 
