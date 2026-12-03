@@ -9,12 +9,12 @@ upstream:
   pinned_sha: "ad612a644a60b041c37a3c98407e48f51a9e43cb"
 packages:
   - name: openai
-    version: "3.60.0"
-    specifier: "~=3.60.0"
+    version: "3.63.0"
+    specifier: "~=3.63.0"
     source: pypi
   - name: azure-identity
-    version: "1.27.0"
-    specifier: "~=1.27.0"
+    version: "1.27.1"
+    specifier: "~=1.27.1"
     source: pypi
   - name: fastrtc
     version: "0.0.34"
@@ -60,8 +60,8 @@ validation:
 
     echo "=== Installing packages ==="
     pip install --quiet \
-      "openai~=3.60.0" \
-      "azure-identity~=1.27.0" \
+      "openai~=3.63.0" \
+      "azure-identity~=1.27.1" \
       "fastrtc~=0.0.34" \
       "gradio~=5.50.0" \
       "azure-ai-voicelive[aiohttp]~=1.3.1"
@@ -129,7 +129,7 @@ validation:
     assert MCPApprovalType.NEVER is not None
     assert MCPApprovalType.ALWAYS is not None
 
-    assert version("openai").startswith("3.60.")
+    assert version("openai").startswith("3.63.")
     assert version("azure-identity").startswith("1.27.")
     assert version("fastrtc").startswith("0.0.")
     assert version("gradio").startswith("5.50.")
@@ -153,7 +153,7 @@ validation:
     - "openai-3x-realtime-surface"
     - "fastrtc-gradio5-compatible"
     - "VALIDATION_PASSED"
-last_validated: "2026-11-30"
+last_validated: "2026-12-03"
 validated_by: "copilot-bot"
 known_issues_count: 1
 ---
@@ -171,8 +171,8 @@ the `openai` SDK's realtime API surface for Azure Voice Live (GA
 | Component | Pin | Tracks |
 |-----------|-----|--------|
 | Demo repo | SHA `ad612a6` on `main` | Three-rung architecture, benchmark harness, UI |
-| `openai` | `~=3.60.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |
-| `azure-identity` | `~=1.27.0` | `DefaultAzureCredential` + `get_bearer_token_provider` async |
+| `openai` | `~=3.63.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |
+| `azure-identity` | `~=1.27.1` | `DefaultAzureCredential` + `get_bearer_token_provider` async |
 | `fastrtc` | `~=0.0.34` | `AsyncStreamHandler`, `WebRTC`, `wait_for_item`; requires `gradio>=4,<6` |
 | `gradio` | `~=5.50.0` | Blocks UI, state management; held below 6 by KI-001 |
 | `azure-ai-voicelive` | `~=1.3.1` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |

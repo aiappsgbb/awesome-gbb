@@ -291,14 +291,14 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
             [
                 {
                     "name": "openai",
-                    "version": "3.60.0",
-                    "specifier": "~=3.60.0",
+                    "version": "3.63.0",
+                    "specifier": "~=3.63.0",
                     "source": "pypi",
                 },
                 {
                     "name": "azure-identity",
-                    "version": "1.27.0",
-                    "specifier": "~=1.27.0",
+                    "version": "1.27.1",
+                    "specifier": "~=1.27.1",
                     "source": "pypi",
                 },
                 {
@@ -336,8 +336,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
                 "workaround_location": 'SKILL.md § "Dependencies"',
             },
         )
-        self.assertGreaterEqual(str(self.frontmatter["last_validated"]), "2026-08-05")
-        self.assertIn(self.frontmatter["validated_by"], {"ricchi", "copilot-bot"})
+        self.assertEqual(str(self.frontmatter["last_validated"]), "2026-12-03")
+        self.assertEqual(self.frontmatter["validated_by"], "copilot-bot")
 
         self.assertEqual(
             self.frontmatter["docs_to_revalidate"],
@@ -352,8 +352,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
         self.assertNotIn("2026-07-15", "\n".join(self.frontmatter["docs_to_revalidate"]))
 
         for specifier in (
-            '"openai~=3.60.0"',
-            '"azure-identity~=1.27.0"',
+            '"openai~=3.63.0"',
+            '"azure-identity~=1.27.1"',
             '"fastrtc~=0.0.34"',
             '"gradio~=5.50.0"',
             '"azure-ai-voicelive[aiohttp]~=1.3.1"',
@@ -382,7 +382,7 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
             'assert "api_version" in init_sig.parameters',
             'assert "websocket_base_url" in init_sig.parameters',
             'assert hasattr(AsyncAzureOpenAI, "realtime")',
-            'assert version("openai").startswith("3.60.")',
+            'assert version("openai").startswith("3.63.")',
             'assert version("azure-identity").startswith("1.27.")',
             'assert version("fastrtc").startswith("0.0.")',
             'assert version("gradio").startswith("5.50.")',
@@ -414,8 +414,8 @@ class FoundryVoiceLivePinContractTests(unittest.TestCase):
         )
 
         for row in (
-            "| `openai` | `~=3.60.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |",
-            "| `azure-identity` | `~=1.27.0` | `DefaultAzureCredential` + `get_bearer_token_provider` async |",
+            "| `openai` | `~=3.63.0` | `AsyncAzureOpenAI.realtime.connect()` + `websocket_base_url` kwarg |",
+            "| `azure-identity` | `~=1.27.1` | `DefaultAzureCredential` + `get_bearer_token_provider` async |",
             "| `fastrtc` | `~=0.0.34` | `AsyncStreamHandler`, `WebRTC`, `wait_for_item`; requires `gradio>=4,<6` |",
             "| `gradio` | `~=5.50.0` | Blocks UI, state management; held below 6 by KI-001 |",
             "| `azure-ai-voicelive` | `~=1.3.1` | Native `connect()` default API version `2026-07-15`, `AzureSemanticVad` GA fields, and MCP approval request/response item models |",
@@ -468,7 +468,7 @@ class FoundryVoiceLiveSkillContractTests(unittest.TestCase):
             ["name", "description", "metadata"],
         )
         self.assertEqual(self.frontmatter["name"], "foundry-voice-live")
-        self.assertEqual(self.frontmatter["metadata"], {"version": "1.4.1"})
+        self.assertEqual(self.frontmatter["metadata"], {"version": "1.4.2"})
         self.assertLessEqual(len(self.frontmatter["description"]), 1024)
 
     def test_sdk_13_ga_api_contract_is_explicit(self) -> None:
@@ -907,7 +907,7 @@ class FoundryVoiceLiveFixtureContractTests(unittest.TestCase):
         expected_install = (
             'python3 -m pip install --quiet \\\n'
             '  "azure-ai-voicelive[aiohttp]~=1.3.1" \\\n'
-            '  "azure-identity~=1.27.0"'
+            '  "azure-identity~=1.27.1"'
         )
         self.assertIn(expected_install, self.fixture)
         self.assertEqual(self.fixture.count("python3 -m pip install --quiet"), 1)
