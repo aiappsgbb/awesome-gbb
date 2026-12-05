@@ -137,7 +137,7 @@ ownership check. Use this interpreter for ownership, invocation and cleanup:
 python3 -m venv /tmp/foundry-hosted-agents-venv
 /tmp/foundry-hosted-agents-venv/bin/pip install --quiet \
   "azure-ai-projects~=2.11.0" \
-  "azure-identity~=1.27.0" \
+  "azure-identity~=1.27.1" \
   "httpx~=0.28.1"
 ```
 
@@ -214,7 +214,7 @@ require_canonical_dependency "azure-ai-agentserver-core~=2.3.0"
 require_canonical_dependency "azure-ai-agentserver-responses~=2.4.0"
 require_canonical_dependency "azure-ai-agentserver-invocations~=1.3.0"
 require_canonical_dependency "azure-ai-projects~=2.11.0"
-require_canonical_dependency "azure-identity~=1.27.0"
+require_canonical_dependency "azure-identity~=1.27.1"
 require_canonical_dependency "mcp~=2.3.0"
 require_canonical_dependency "python-dotenv~=1.2.2"
 record "CANONICAL_PYPROJECT_OK"
