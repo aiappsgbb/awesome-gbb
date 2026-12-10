@@ -20,7 +20,7 @@ packages:
       update(default_version=...) with allow_preview=True.
   - name: agent-framework-core
     source: pypi
-    version: "1.26.0"
+    version: "1.27.0"
     upstream_changelog: https://pypi.org/project/agent-framework-core/#history
     notes: |
       Provides SkillsProvider, SkillsSource, SkillFrontmatter, and InlineSkill.
@@ -64,7 +64,7 @@ validation:
     set -euo pipefail
     python -m venv .venv
     . .venv/bin/activate
-    pip install --quiet "azure-ai-projects~=2.11.0" "agent-framework-core~=1.26.0" "azure-identity~=1.27.1" "httpx~=0.28.1"
+    pip install --quiet "azure-ai-projects~=2.11.0" "agent-framework-core~=1.27.0" "azure-identity~=1.27.1" "httpx~=0.28.1"
     python - <<'PY'
     from azure.ai.projects import AIProjectClient
     from azure.identity import DefaultAzureCredential
