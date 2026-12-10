@@ -12,7 +12,7 @@ upstream:
   type: github_repo
   repo: microsoft/sre-agent
   ref: main
-  pinned_sha: 3b9a14f1c8187979050ce5da810813f5af238ac4
+  pinned_sha: b082f3cf75174d8830fdb1c32506111db57c9bc9
   pinned_commit_message: |
     Merge pull request #425 from dm-chelupati/add-caldova-retail-ops-lab
   license: MIT
@@ -106,7 +106,7 @@ validation:
     - "404"
     - "Could not resolve host"
 
-last_validated: 2026-12-03
+last_validated: 2026-12-10
 validated_by: copilot-bot
 known_issues_count: 4
 ---
