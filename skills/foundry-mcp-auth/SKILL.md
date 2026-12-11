@@ -6,13 +6,14 @@ description: >
   authorization, or connection-consent troubleshooting. USE FOR: custom Entra
   OAuth MCP, Prompt Agent MCP connection, Hosted FoundryToolbox caller context,
   oauth_consent_request, CONSENT_REQUIRED, delegated versus app-only identity,
-  MCP protected resource metadata, OAuth versus literal Entra OBO.
+  MCP protected resource metadata, OAuth versus literal Entra OBO,
+  UserEntraToken versus AgentOnBehalfOfUser versus OAuth2 connection choice.
   Fabric/OneDrive/SharePoint authentication readiness, not connector implementation.
   DO NOT USE FOR: generic Toolbox management (use foundry-toolbox), hosted
   runtime deployment (use foundry-hosted-agents), durable MCP tasks or jobs
   (use foundry-mcp-aca-jobs), web frontend sign-in, or general network provisioning.
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # Foundry MCP delegated authentication
@@ -38,6 +39,9 @@ resources does not authorize automated consent.
 OAuth identity passthrough is **not proof of Entra OBO**. It is native
 connection-managed authorization/refresh. `UserEntraToken` is a different
 mechanism for supported services, not a universal custom-server substitute.
+For native Entra on-behalf-of-user access to a **custom** MCP, Learn documents
+`AgentOnBehalfOfUser` (preview), not `UserEntraToken`; see
+[Delegated connection types](#delegated-connection-types-documented-not-tested).
 Never send Microsoft-audience tokens to a custom MCP, copy a personal token
 into an agent definition, or fall back to managed identity when user context
 is missing. Do not decode, fabricate, persist, or send the platform call ID
@@ -63,6 +67,70 @@ must remain explicit gates, not silently successful retries.
 
 Use two independent users for final isolation acceptance. Local signed-token
 concurrency tests are not a substitute for two actual Entra users.
+
+## Delegated connection types (documented, not tested)
+
+Choose the connection type from the tool's support contract and from the
+actor that must request the downstream token. Source:
+[User delegation][user-delegation] and [Configure user delegation][configure-delegation].
+Only the custom `OAuth2` route and the first-party Toolbox `UserEntraToken`
+bridge above carry live evidence. Every `AgentOnBehalfOfUser` statement
+below is **Documented, NOT TESTED** by this candidate.
+
+| Connection `authType` | Actor that obtains the downstream user token | Use for |
+|---|---|---|
+| `UserEntraToken` | Selected by the incoming endpoint token: a Foundry-audience token (`AzureRbac` / `Entra` scheme) makes Foundry the actor; an agent-blueprint token (`AgentBlueprint` scheme) makes the agent identity the actor. | Only the Microsoft targets in the Learn supported-scopes table (Toolbox, Foundry MCP, Fabric IQ, Azure DevOps MCP, Dataverse, Work IQ servers, Sentinel and others) and the Foundry-to-Foundry A2A compatibility path. Foundry can't act for custom or third-party servers. |
+| `AgentOnBehalfOfUser` (preview) | Always the agent identity; the downstream token represents both the user and the agent, so Conditional Access can govern the call. | A custom MCP that needs native Entra on-behalf-of-user access, and the targets listed as agent-identity-only (Databricks Genie MCP, Work IQ MCP). |
+| `OAuth2` | No reuse of the incoming endpoint token for Entra OBO: the user establishes a separate per-connection OAuth session (OAuth identity passthrough; the provider can still be Entra). | This candidate's validated custom-MCP route; providers outside Entra. |
+
+`AgentOnBehalfOfUser` prerequisites and boundaries, per Learn:
+
+- The agent endpoint must accept the `AgentBlueprint` scheme
+  ([endpoint authorization][endpoint-auth]); the connection type isn't
+  available through `AzureRbac` or its `Entra` alias. The scheme currently
+  changes authorization only for **direct runtime clients**. Foundry
+  development clients (including Playground), routine dispatch and Azure Bot
+  Service channels (Teams, Microsoft 365) keep the Foundry audience, so keep
+  `AzureRbac` configured and don't use Playground as acceptance evidence for
+  this route.
+- Enabling the scheme isn't enough: the calling client must acquire a
+  signed-in user's **delegated token for the agent blueprint** (the
+  blueprint's `access_agent` permission, with its own client authorization and
+  consent), not the Foundry-audience token. The invocation guidance in
+  [Agent integration](#agent-integration) describes the validated
+  Foundry-token route, not a client recipe for this one.
+- Configure exact, fully qualified delegated scopes for **one** downstream
+  resource per connection; no `audience` property; `/.default` only where the
+  supported-scopes table specifies it.
+- Record the permissions on the agent blueprint (`requiredResourceAccess` and
+  `inheritablePermissions`) as reviewable bookkeeping. Neither grants access:
+  interactive user consent, preauthorization in the resource manifest
+  (`api.preAuthorizedApplications`) or tenant admin consent remains a human
+  or authorized-operator action, never automated by this recipe.
+- The custom MCP keeps validating its own audience and signed `scp`. The
+  token's `azp` then identifies the agent identity, not the `OAuth2` client;
+  whether [authorization.py](references/python/authorization.py) accepts the
+  resulting `idtyp` and actor claims is NOT TESTED. Prove it on a separate
+  agent test version before any production switch.
+- Migrating from `OAuth2`: create the new connection beside the old one,
+  attach it only to a test version, never expose both connections for the
+  same tool in one agent version, and keep the old one for rollback.
+
+Two adjacent Learn details: Foundry IQ knowledge bases keep a project managed
+identity connection and receive the user's Azure AI Search token through
+`x-ms-query-source-authorization` (owned by `foundry-iq-agent-integration`).
+A service-to-service caller that multiplexes users into one hosted agent
+session sets a stable per-user `x-ms-user-identity` so `OAuth2`
+authorization state stays partitioned; never reuse one value across users.
+The header only works after header-based isolation is configured
+(`isolation_key_source.kind: Header` plus the scheme-specific caller
+authorization in [endpoint authorization][endpoint-auth]), and it doesn't
+supply a delegated Entra user context.
+
+Literal OBO from the custom MCP to a second API (the last row of
+[Identity boundaries](#identity-boundaries)) is still a
+separate, unimplemented boundary: `AgentOnBehalfOfUser` delivers a user token
+**to** the MCP, it doesn't let the MCP call API B.
 
 For future Microsoft resources, use
 [Microsoft resource profiles](references/microsoft-resource-profiles.md).
@@ -380,4 +448,12 @@ enable those routes or satisfy their licensing, consent or resource grants.
 - [FoundryToolbox integration](https://learn.microsoft.com/agent-framework/integrations/by-component/tools/foundry-toolbox)
 - [Private networking](https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks)
 - [Entra OBO](https://learn.microsoft.com/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
+- [User delegation for tools][user-delegation]
+- [Configure user delegation][configure-delegation]
+- [Agent endpoint authorization][endpoint-auth]
+- [Entra consent for delegated access](https://learn.microsoft.com/azure/foundry/agents/concepts/entra-delegated-access-consent)
 - [Pinned source and known limitations](references/upstream-pin.md)
+
+[user-delegation]: https://learn.microsoft.com/azure/foundry/agents/concepts/user-delegation
+[configure-delegation]: https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation
+[endpoint-auth]: https://learn.microsoft.com/azure/foundry/agents/how-to/configure-agent-endpoint-authorization

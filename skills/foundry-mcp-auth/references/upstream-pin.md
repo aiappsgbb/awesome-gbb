@@ -76,6 +76,9 @@ docs_to_revalidate:
   - https://learn.microsoft.com/graph/permissions-selected-overview
   - https://learn.microsoft.com/entra/identity-platform/claims-challenge
   - https://learn.microsoft.com/office365/servicedescriptions/microsoft-agent-365/microsoft-agent-365
+  - https://learn.microsoft.com/azure/foundry/agents/concepts/user-delegation
+  - https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation
+  - https://learn.microsoft.com/azure/foundry/agents/how-to/configure-agent-endpoint-authorization
   - https://learn.microsoft.com/microsoft-agent-365/admin/sharepoint-integration
 known_issues:
   - id: KI-001
