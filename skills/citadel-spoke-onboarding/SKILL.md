@@ -12,7 +12,7 @@ description: >
   deploying model backends, apim backend pools, hub policy fragment deployment,
   spoke-side VNet/peering creation (use foundry-vnet-deploy).
 metadata:
-  version: "2.1.0"
+  version: "2.1.1"
 ---
 
 # Citadel Spoke Onboarding — Reference Guide
@@ -145,7 +145,7 @@ param apim = {
 }
 
 // ── Secret storage ──
-param useTargetAzureKeyVault = true        // false → credentials in deployment output
+param useTargetAzureKeyVault = true        // false → credentials in deployment output and deployment history (see Option C)
 param keyVault = {
   subscriptionId: '<SPOKE-SUBSCRIPTION-ID>'
   resourceGroupName: '<SPOKE-KV-RG>'
@@ -457,6 +457,18 @@ response = oai.responses.create(input="Hello", stream=False)
 > - `PromptAgentDefinition(model="connName/model")` (prompt agents)
 > - NOT via `oai.chat.completions.create()` or `oai.responses.create()` directly
 
+> **Not for a GitHub Copilot SDK hosted agent.** A Copilot SDK runtime sends
+> model calls through its BYOK provider straight to an OpenAI-compatible
+> endpoint, which is the raw-call case above: it never resolves
+> `connectionName/model`. In the 2026-12-10 test the project's OpenAI v1
+> endpoint returned 500 on `responses` and 404 `DeploymentNotFound` on
+> `chat/completions` for `connectionName/model`, while the plain spoke
+> deployment name returned 200 on both. Decide the model route before
+> deploying: use a `FoundryChatClient` or prompt agent when the hub path is
+> mandatory, or point the Copilot SDK at an endpoint it can call directly.
+> A keyless (Entra token) hub route for the Copilot SDK is not proven; the
+> default product policy needs the API key (see the authentication matrix).
+
 > **`isSharedToAll` quirk:** The REST API ignores `isSharedToAll=true` on PUT/PATCH
 > — it always stays `false`. This does NOT block hosted agent routing (the agent
 > identity resolves the connection via `FoundryChatClient`). It may affect prompt
@@ -486,6 +498,26 @@ $output = az deployment sub show `
 $creds = $output | Where-Object { $_.code -eq 'LLM' }
 # $creds.endpoint and $creds.apiKey are available (handle as secrets!)
 ```
+
+> **⚠️ The APIM subscription key stays in deployment history.** With
+> `useTargetAzureKeyVault = false` the key is an ordinary output of the
+> subscription-scope deployment **and** of its nested deployments. Ordinary
+> outputs are stored in deployment history and readable by anyone with
+> deployment-read access to those scopes after the pipeline finishes
+> ([Learn: outputs should not contain secrets](https://learn.microsoft.com/azure/azure-resource-manager/bicep/linter-rule-outputs-should-not-contain-secrets)).
+> Prefer Key Vault (`useTargetAzureKeyVault = true`). If you must use
+> Option C, delete the deployment records right after retrieving the key and
+> verify they are gone:
+>
+> ```bash
+> az deployment sub delete --name myteam-myagent-dev   # removes the history record, not the resources
+> az deployment sub list --query "[?contains(name, 'myteam-myagent')].name" -o tsv
+> az deployment group list --subscription <HUB-SUBSCRIPTION-ID> --resource-group <HUB-APIM-RG> \
+>   --query "[?contains(name, 'myteam-myagent')].name" -o tsv   # nested records; delete with az deployment group delete
+> ```
+>
+> Both lists must come back empty for the contract's deployments; repeat for
+> every resource group that received a nested deployment.
 
 ---
 
