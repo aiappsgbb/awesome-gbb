@@ -20,7 +20,11 @@ substitution or automatic reuse of these audiences.
 
 The existing `UserEntraToken` bridge is for first-party **Foundry Toolbox**
 with audience `https://ai.azure.com`. It is not a generic bridge to Graph,
-Fabric or an arbitrary custom server. Successfully receiving the user's
+Fabric or an arbitrary custom server. Other Microsoft targets accept
+`UserEntraToken` and/or `AgentOnBehalfOfUser` only with the exact target,
+audience and scopes in the [supported-scopes table][delegation-scopes]
+(reviewed 2026-12-11); custom servers need `AgentOnBehalfOfUser` or `OAuth2`.
+Successfully receiving the user's
 MCP token does not confer permissions or licenses for another resource.
 Use `tid` + `oid` for user identity and the authorized operation's `scp`;
 UPN, `preferred_username` and `name` are mutable display data, not access keys.
@@ -61,6 +65,12 @@ For a public item, `{host}` is the published Fabric API host from the selected
 item's documented connection. Workspace-private data agents use the specific
 host above. A Foundry BYO OAuth recipe and a direct MCP client example are
 different routes: do not silently replace either scope set with the other.
+For an Entra user-delegation connection (`UserEntraToken` or
+`AgentOnBehalfOfUser`), the [supported-scopes table][delegation-scopes] lists
+the semantic model as `Item.Read.All`, `Item.Execute.All` and
+`Dataset.Read.All` on `https://analysis.windows.net/powerbi/api`. That
+resolves the scopes for that connection type only, not for the OAuth row
+above.
 The Fabric UI scope example uses commas; OAuth scope strings normally use
 spaces, while the generic connection definition uses an array. Follow the
 selected UI/CLI/wire schema rather than copying punctuation across schemas.
@@ -202,3 +212,4 @@ refresh/revocation and network failure without unauthorized fallback.
 [selected]: https://learn.microsoft.com/graph/permissions-selected-overview
 [obo]: https://learn.microsoft.com/entra/identity-platform/v2-oauth2-on-behalf-of-flow
 [challenge]: https://learn.microsoft.com/entra/identity-platform/claims-challenge
+[delegation-scopes]: https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation#use-supported-scopes

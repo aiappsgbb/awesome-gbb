@@ -484,6 +484,7 @@ private rather than being relabeled as generic public test output.
 | Fabric IQ: data agent / ontology / semantic model | NOT TESTED; source-reviewed profiles only, no licensed target. Semantic-model exact audience/scopes remain a pre-provisioning gate. |
 | Native SharePoint/OneDrive MCP | NOT TESTED; endpoint and feature/plan eligibility require an enabled licensed tenant |
 | Custom MCP -> Graph selected resources | NOT TESTED; downstream OBO not implemented, resource grants and licensed content unavailable in the validation target |
+| Custom MCP via native `AgentOnBehalfOfUser` (preview) | NOT TESTED; documented in 2.2.0 from Learn only. Needs the `AgentBlueprint` endpoint scheme, a direct runtime client (not Playground), blueprint permission records and consent, plus a verifier check of the agent-OBO token claims |
 
 The live stage was explicitly authorized, including the later project-host
 remediation and permanent environment retention. This public record does not
