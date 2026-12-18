@@ -82,7 +82,7 @@ packages:
       `azure.ai.projects.operations` no longer exports `BetaAgentsOperations`.
   - name: azure-identity
     source: pypi
-    version: "1.27.0"
+    version: "1.27.1"
     upstream_changelog: https://pypi.org/project/azure-identity/#history
   - name: mcp
     source: pypi
@@ -255,7 +255,7 @@ validation:
       "azure-ai-agentserver-responses~=2.4.0" \
       "azure-ai-agentserver-invocations~=1.3.0" \
       "azure-ai-projects~=2.11.0" \
-      "azure-identity~=1.27.0" \
+      "azure-identity~=1.27.1" \
       "mcp~=2.3.0" \
       "python-dotenv~=1.2.2" \
       "pyyaml~=6.0"
@@ -300,7 +300,7 @@ validation:
         "azure-ai-agentserver-responses": "2.4.0",
         "azure-ai-agentserver-invocations": "1.3.0",
         "azure-ai-projects": "2.11.0",
-        "azure-identity": "1.27.0",
+        "azure-identity": "1.27.1",
         "mcp": "2.3.0",
         "python-dotenv": "1.2.2",
     }
@@ -453,8 +453,8 @@ validation:
     - "ok resilient recovery test"
     - "ok copilot import overlap detected"
 
-last_validated: 2026-11-30
-validated_by: unsafecode
+last_validated: 2026-12-03
+validated_by: copilot-bot
 known_issues_count: 11
 ---
 
