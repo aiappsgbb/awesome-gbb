@@ -80,6 +80,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         }
         self.assertEqual(package_versions["agent-framework-core"], "1.26.0")
         self.assertEqual(package_versions["agent-framework-foundry"], "1.16.2")
+        self.assertEqual(package_versions["azure-identity"], "1.27.1")
         self.assertEqual(
             package_versions["agent-framework-foundry-hosting"],
             "1.0.0b261112",
@@ -90,7 +91,9 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             self.fixture,
             re.MULTILINE,
         )
-        self.assertEqual(fixture_dependencies, expected_dependencies)
+        expected_fixture_dependencies = expected_dependencies.copy()
+        expected_fixture_dependencies[7] = "azure-identity~=1.27.1"
+        self.assertEqual(fixture_dependencies, expected_fixture_dependencies)
         self.assertIn("Core 1.26.0 + MCP 2 is the current dependency stack", self.skill)
         self.assertIn("use the current canonical 1.26 stack", self.skill)
         self.assertNotIn("use the current canonical 1.14 stack", self.skill)
@@ -121,7 +124,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
         self.assertNotIn("- agent-framework-foundry ~= 1.11.0", self.timeout)
 
     def test_pin_records_refresh_validation_date(self) -> None:
-        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-11-30")
+        self.assertEqual(str(self.pin_frontmatter["last_validated"]), "2026-12-03")
         self.assertNotIn("this 2026-08-04 validation", self.pin)
 
     def test_historical_upgrade_recipes_are_guarded_from_copying(self) -> None:
@@ -183,7 +186,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             "azure-ai-agentserver-responses~=2.4.0",
             "azure-ai-agentserver-invocations~=1.3.0",
             "azure-ai-projects~=2.11.0",
-            "azure-identity~=1.27.0",
+            "azure-identity~=1.27.1",
             "mcp~=2.3.0",
             "python-dotenv~=1.2.2",
         )
@@ -202,7 +205,7 @@ class FoundryHostedAgentsRefreshContractTests(unittest.TestCase):
             requirements,
             [
                 "azure-ai-projects~=2.11.0",
-                "azure-identity~=1.27.0",
+                "azure-identity~=1.27.1",
                 "httpx~=0.28.1",
             ],
         )
