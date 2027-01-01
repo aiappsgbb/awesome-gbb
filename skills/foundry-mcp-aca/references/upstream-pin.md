@@ -34,7 +34,7 @@ packages:
       Azure Container Apps management SDK. MAJOR bump from 4.0.0; jobs.get/begin_create_or_update API is preserved.
   - name: azure-cosmos
     source: pypi
-    version: "4.17.1"
+    version: "4.17.2"
     upstream_changelog: https://pypi.org/project/azure-cosmos/#history
     notes: |
       Async Cosmos MCP path requires the >=4.15 query_items signature discipline documented in SKILL.md.
@@ -87,7 +87,7 @@ validation:
       "fastmcp~=2.14.7" \
       "mcp~=1.29.0" \
       "azure-mgmt-appcontainers~=5.1.0" \
-      "azure-cosmos~=4.17.1" \
+      "azure-cosmos~=4.17.2" \
       "azure-identity~=1.27.1" \
       "azure-keyvault-secrets~=4.12.0" \
       "aiohttp~=3.14.3"
@@ -119,7 +119,7 @@ validation:
     - "ok jobs api preserved"
     - "ok foundry-mcp-aca imports"
 
-last_validated: 2026-12-03
+last_validated: 2026-12-17
 validated_by: copilot-bot
 known_issues_count: 1
 ---
